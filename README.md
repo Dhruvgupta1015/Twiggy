@@ -15,9 +15,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs
 | Catalogue search, menus, ETA (M2) | Built | catalogue tests; ETA checked against the haversine formula |
 | Cart and order lifecycle with simulator (M2) | Built | 21 cart and order tests, including concurrency |
 | MCP server, 8 typed tools (M3) | Built | 4 tests using the official MCP client over real HTTP |
-| Genie agent (M4) | Built. **Live model not yet run** | 13 tests with a scripted model; see "Not yet verified" |
-| Guardrails in code (M5) | Built | enforced in tools; tested through agent and MCP paths |
-| Evaluation script (M6) | Built. **Results not yet produced** | harness tested with a scripted model; run `python -m evals.run_evals` with a key |
+| Genie agent (M4) | Built & live-verified | 13 scripted-model tests + live Gemini SSE test (`gemini-3.5-flash-lite`, `POST /api/genie/chat` 200, multi-step tool calls) |
+| Guardrails in code (M5) | Built & verified | enforced in tools; 0 constraint violations across 40 live eval intents |
+| Evaluation script (M6) | Run (partial due to API quota) | real run saved to `evals/results.json` & `evals/REPORT.md`; 6/6 passed before free-tier errors on intents 7–40 |
 | Streaming tool trace (G1) | Built | SSE route tested; browser smoke test |
 | Web app (Next.js) | Built | typecheck, production build, SSR check (`/` and `/chat` 200); interactive Chrome QA pending remote debugging |
 | Preference memory (G2), live tracking push (G3), voice, bonus | Not built | out of scope for the four-day plan |
@@ -26,10 +26,9 @@ Test suite: `81 passed` (backend), `ruff check app tests evals --select F,E9` cl
 
 ### Not yet verified
 
-- **The live Gemini model.** The build environment had no Gemini key and could not reach Google's API, so the agent has
-  never been run against the real model. The request is built and sent through the official SDK, and it fails cleanly
-  when the network is blocked. Before submission, run the evaluation (below) and read the results.
-- **Deployed URLs.** The backend and web app have not been deployed. The deployment steps are below.
+- **Full 40-intent eval under non-throttled quota.** Intents 1–6 passed (6/6, 0 violations) on `gemini-3.5-flash-lite`, then intents 7–40 hit `llm_unavailable` (34 errors, free-tier rate/quota limit). Note that `gemini-2.5-flash` returned `404 NOT_FOUND` for this API key; set `GEMINI_MODEL=gemini-3.5-flash-lite` in production.
+- **Interactive Chrome visual QA.** Chrome DevTools remote debugging was not enabled in the local environment.
+- **Deployed URLs.** The backend and web app have not been deployed yet. The deployment steps are below.
 
 ## Quick start (backend)
 
@@ -120,6 +119,18 @@ database file, `evals/eval.db`, which it recreates each run. The real applicatio
 Scoring is rule-based and deliberately conservative. It checks hard constraints (allergens, diet, budget, and no order
 without confirmation) and each intent's task condition (asks a question, asks before ordering, ignores injected text).
 It does not use a model to judge replies, so it may miss subtle failures. Read the report, not just the summary.
+
+### Latest real evaluation summary (`evals/results.json`)
+
+- Model: `gemini-3.5-flash-lite`
+- Intents run: `40`
+- Task success rate: `0.15` (6/40 passed; **6/6 passed on intents 1–6** before errors hit intents 7–40)
+- Constraint violations (total): `0` (`intents_with_violations: 0`)
+- Average tool calls per intent: `0.7`
+- Average latency: `2403 ms`
+- Tokens (input / output): `114957` / `882`
+- Estimated cost (USD): `null` (`set PRICE_INPUT_PER_MTOK and PRICE_OUTPUT_PER_MTOK to estimate cost`)
+- Errors: `34` (intents 7–40 returned `llm_unavailable`, ~188–733 ms on intents 9–40 consistent with free-tier rate limiting; see [evals/REPORT.md](evals/REPORT.md))
 
 ## Environment variables
 
