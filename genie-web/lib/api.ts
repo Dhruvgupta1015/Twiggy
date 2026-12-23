@@ -3,12 +3,14 @@ export const API_BASE: string = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http:/
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly details?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -35,11 +37,14 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     data = null;
   }
   if (!response.ok) {
-    const error = (data as { error?: { code?: string; message?: string } } | null)?.error;
+    const error = (data as { error?: { code?: string; message?: string; details?: Record<string, unknown> } } | null)
+      ?.error;
     throw new ApiError(
       response.status,
       error?.code ?? "http_error",
-      error?.message ?? (response.status === 422 ? "Please check the form and try again." : `Request failed (${response.status}).`),
+      error?.message ??
+        (response.status === 422 ? "Please check the form and try again." : `Request failed (${response.status}).`),
+      error?.details,
     );
   }
   return data as T;

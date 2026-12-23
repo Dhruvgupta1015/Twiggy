@@ -6,12 +6,13 @@ import json
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.config import Settings
 from app.db import connect
 from app.errors import ServiceError
+from app.genie import store
 from app.genie.agent import GenieAgent
 from app.genie.llm import GeminiProvider, LLMProvider
 from app.models import ChatIn
@@ -80,3 +81,34 @@ def chat(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.get("/api/genie/history")
+def history(
+    request: Request,
+    conversation_id: str = Query(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"),
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Return user-scoped conversation history without internal thought signatures."""
+    settings: Settings = request.app.state.settings
+    conn = connect(settings.database_path)
+    try:
+        token = _bearer(authorization)
+        user_id = user_id_for_token(conn, token) if token else None
+        if user_id is None:
+            raise ServiceError("unauthorized", "a valid bearer token is required")
+        items = store.load(
+            conn,
+            user_id=user_id,
+            conversation_id=conversation_id,
+            limit=settings.genie_history_limit,
+        )
+    finally:
+        conn.close()
+    cleaned: list[dict[str, Any]] = []
+    for item in items:
+        if item["kind"] == "tool_call":
+            cleaned.append({"kind": "tool_call", "name": item["name"], "args": item["args"]})
+        else:
+            cleaned.append(item)
+    return {"messages": cleaned}

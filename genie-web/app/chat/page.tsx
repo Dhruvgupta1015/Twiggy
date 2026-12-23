@@ -1,73 +1,84 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { clearSession, getConversationId, getToken } from "@/lib/session";
+import { clearSession, getConversationId, getTheme, getToken, newConversationId, setTheme, type ThemeMode } from "@/lib/session";
 import { GenieEvent, streamChat } from "@/lib/sse";
+import type { Cart, HistoryEntry, Order, Profile } from "@/lib/types";
+import { CartDock } from "@/components/CartDock";
+import { ChatView, type ChatMessage, type TraceStep } from "@/components/ChatView";
+import { ExploreView } from "@/components/ExploreView";
+import { McpHubView } from "@/components/McpHubView";
+import { OrdersView } from "@/components/OrdersView";
+import { ProfileDrawer } from "@/components/ProfileDrawer";
+import {
+  GenieMark,
+  IconBag,
+  IconCheck,
+  IconCompass,
+  IconLogOut,
+  IconMoon,
+  IconPackage,
+  IconShieldAlert,
+  IconSliders,
+  IconSparkles,
+  IconSun,
+  IconTerminal,
+  IconX,
+} from "@/components/Icons";
 
-type TraceStep = {
-  id: number;
-  name: string;
-  args: Record<string, unknown>;
-  status: "running" | "ok" | "failed";
-  summary?: string;
-};
-
-type ChatMessage = {
-  id: number;
-  role: "user" | "assistant";
-  text: string;
-  trace: TraceStep[];
-  error?: string;
-};
-
-type CartItem = { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number };
-
-type Cart = {
-  items: CartItem[];
-  subtotal: number;
-  default_budget: number;
-  over_budget: boolean;
-  restaurant: { id: string; name: string; is_open: boolean } | null;
-  eta_minutes: number | null;
-  blocked_items: { dish_id: string; name: string; reason: string }[];
-};
+type Tab = "chat" | "explore" | "orders" | "mcp";
 
 function summarise(name: string, result: { ok: boolean; data?: unknown; error?: { code: string; message: string } }): string {
-  if (!result.ok) return `${result.error?.code ?? "error"}: ${result.error?.message ?? "failed"}`;
+  if (!result.ok) return `${result.error?.code ?? "error"}`;
   const data = (result.data ?? {}) as Record<string, unknown>;
   switch (name) {
     case "search_restaurants":
-      return `${data.count ?? 0} restaurants match`;
+      return `${data.count ?? 0} restaurants`;
     case "get_menu":
-      return `${data.count ?? 0} dishes you can eat`;
+      return `${data.count ?? 0} safe dishes`;
     case "add_to_cart":
     case "view_cart":
-      return `cart has ${(data.items as unknown[] | undefined)?.length ?? 0} item(s)`;
+      return `${(data.items as unknown[] | undefined)?.length ?? 0} item(s)`;
     case "preview_order":
-      return `preview: ${String(data.status)}`;
+      return `${String(data.status)}`;
     case "place_order":
-      return `order placed (${String(data.status)})`;
+      return `placed (${String(data.status)})`;
     case "track_order":
     case "cancel_order":
-      return `status: ${String(data.status)}`;
+      return `${String(data.status)}`;
     default:
       return "done";
   }
 }
 
-export default function ChatPage() {
+export default function WorkspacePage() {
   const router = useRouter();
   const [token, setTokenState] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [cart, setCart] = useState<Cart | null>(null);
+  const [tab, setTab] = useState<Tab>("chat");
+  const [theme, setThemeState] = useState<ThemeMode>("dark");
+
   const [conversationId, setConversationId] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [cart, setCart] = useState<Cart | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [ordersRefresh, setOrdersRefresh] = useState(0);
+  const [toast, setToast] = useState<{ msg: string; tone: "ok" | "danger" } | null>(null);
+
   const nextId = useRef(1);
-  const logEnd = useRef<HTMLDivElement | null>(null);
+  const toastTimer = useRef<number | null>(null);
+
+  const notify = useCallback((msg: string, tone: "ok" | "danger" = "ok") => {
+    setToast({ msg, tone });
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+  }, []);
 
   const signOut = useCallback(() => {
     clearSession();
@@ -91,30 +102,101 @@ export default function ChatPage() {
       try {
         setCart(await api<Cart>("/api/cart", { token: activeToken }));
       } catch (err) {
-        if (!handleAuthFailure(err)) setNotice("Could not load your cart. It will refresh after your next message.");
+        handleAuthFailure(err);
+      }
+    },
+    [handleAuthFailure],
+  );
+
+  const loadHistory = useCallback(
+    async (activeToken: string, convId: string) => {
+      try {
+        const res = await api<{ messages: HistoryEntry[] }>(`/api/genie/history?conversation_id=${encodeURIComponent(convId)}`, {
+          token: activeToken,
+        });
+        const rebuilt: ChatMessage[] = [];
+        let currentAssistant: ChatMessage | null = null;
+        for (const entry of res.messages) {
+          if (entry.kind === "user_text") {
+            if (currentAssistant) {
+              rebuilt.push(currentAssistant);
+              currentAssistant = null;
+            }
+            rebuilt.push({ id: nextId.current++, role: "user", text: entry.text, trace: [] });
+          } else if (entry.kind === "tool_call") {
+            if (!currentAssistant) {
+              currentAssistant = { id: nextId.current++, role: "assistant", text: "", trace: [] };
+            }
+            currentAssistant.trace.push({
+              id: nextId.current++,
+              name: entry.name,
+              args: entry.args,
+              status: "running",
+            });
+          } else if (entry.kind === "tool_result") {
+            if (!currentAssistant) {
+              currentAssistant = { id: nextId.current++, role: "assistant", text: "", trace: [] };
+            }
+            const idx = currentAssistant.trace.findIndex((s) => s.name === entry.name && s.status === "running");
+            if (idx !== -1) {
+              currentAssistant.trace[idx] = {
+                ...currentAssistant.trace[idx],
+                status: entry.result.ok ? "ok" : "failed",
+                summary: summarise(entry.name, entry.result),
+                result: entry.result,
+              };
+            }
+          } else if (entry.kind === "assistant_text") {
+            if (!currentAssistant) {
+              currentAssistant = { id: nextId.current++, role: "assistant", text: entry.text, trace: [] };
+            } else {
+              currentAssistant.text = entry.text;
+            }
+            rebuilt.push(currentAssistant);
+            currentAssistant = null;
+          }
+        }
+        if (currentAssistant) rebuilt.push(currentAssistant);
+        setMessages(rebuilt);
+      } catch (err) {
+        handleAuthFailure(err);
       }
     },
     [handleAuthFailure],
   );
 
   useEffect(() => {
+    setThemeState(getTheme());
     const stored = getToken();
     if (!stored) {
       router.replace("/");
       return;
     }
+    const convId = getConversationId();
     setTokenState(stored);
-    setConversationId(getConversationId());
+    setConversationId(convId);
+
+    void api<Profile>("/api/me", { token: stored })
+      .then((p) => {
+        setProfile(p);
+        // If user has no city yet (fresh email signup), open Profile Studio nicely after load.
+        if (!p.city) setProfileOpen(true);
+      })
+      .catch((err) => {
+        if (!handleAuthFailure(err)) notify("Could not load profile.", "danger");
+      });
     void loadCart(stored);
-  }, [router, loadCart]);
+    void loadHistory(stored, convId);
+  }, [router, loadCart, loadHistory, handleAuthFailure, notify]);
 
-  useEffect(() => {
-    logEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+  function toggleTheme() {
+    const next: ThemeMode = theme === "dark" ? "light" : "dark";
+    setThemeState(next);
+    setTheme(next);
+  }
 
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = input.trim();
+  async function sendChat(override?: string) {
+    const text = (override ?? input).trim();
     if (!text || busy || !token) return;
 
     const userId = nextId.current++;
@@ -124,140 +206,242 @@ export default function ChatPage() {
       { id: userId, role: "user", text, trace: [] },
       { id: assistantId, role: "assistant", text: "", trace: [] },
     ]);
-    setInput("");
+    if (!override) setInput("");
     setBusy(true);
-    setNotice(null);
 
-    const update = (mutate: (message: ChatMessage) => ChatMessage) =>
+    const update = (mutate: (m: ChatMessage) => ChatMessage) =>
       setMessages((prev) => prev.map((m) => (m.id === assistantId ? mutate(m) : m)));
 
     const onEvent = (ev: GenieEvent) => {
       if (ev.type === "tool_call") {
-        const stepId = nextId.current++;
-        update((m) => ({ ...m, trace: [...m.trace, { id: stepId, name: ev.name, args: ev.args, status: "running" }] }));
+        const step: TraceStep = { id: nextId.current++, name: ev.name, args: ev.args, status: "running" };
+        update((m) => ({ ...m, trace: [...m.trace, step] }));
       } else if (ev.type === "tool_result") {
         update((m) => {
           const index = m.trace.findIndex((s) => s.name === ev.name && s.status === "running");
           if (index === -1) return m;
           const trace = m.trace.slice();
-          trace[index] = { ...trace[index], status: ev.ok ? "ok" : "failed", summary: summarise(ev.name, ev.result) };
+          trace[index] = {
+            ...trace[index],
+            status: ev.ok ? "ok" : "failed",
+            summary: summarise(ev.name, ev.result),
+            result: ev.result,
+          };
           return { ...m, trace };
         });
       } else if (ev.type === "message") {
         update((m) => ({ ...m, text: ev.text }));
       } else if (ev.type === "error") {
-        update((m) => ({ ...m, error: ev.message }));
+        update((m) => ({ ...m, error: ev.message, errorCode: ev.code }));
       }
     };
 
     try {
       await streamChat(token, conversationId, text, onEvent);
       await loadCart(token);
+      setOrdersRefresh((n) => n + 1);
     } catch (err) {
       if (handleAuthFailure(err)) return;
+      const code = err instanceof ApiError ? err.code : "network_error";
       const message = err instanceof ApiError ? err.message : "Could not reach Genie. Please try again.";
-      update((m) => ({ ...m, error: message }));
+      update((m) => ({ ...m, error: message, errorCode: code }));
     } finally {
       setBusy(false);
     }
   }
 
-  if (!token) return null;
+  function handleNewChat() {
+    setConversationId(newConversationId());
+    setMessages([]);
+    notify("Started a fresh conversation", "ok");
+  }
+
+  function handleOrderPlaced(_order: Order) {
+    if (token) void loadCart(token);
+    setOrdersRefresh((n) => n + 1);
+    setMobileCartOpen(false);
+    setTab("orders");
+  }
+
+  if (!token || !profile) {
+    return (
+      <>
+        <div className="ambient-bg" />
+        <div className="page-shell" style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+            <GenieMark size={48} className="anim-float" />
+            <span style={{ fontSize: "0.86rem", color: "var(--muted)" }}>Loading your Twiggy workspace…</span>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  const cartCount = cart?.items.reduce((sum, i) => sum + i.quantity, 0) ?? 0;
+
+  const navItems: { id: Tab; label: string; icon: typeof IconSparkles }[] = [
+    { id: "chat", label: "Genie AI", icon: IconSparkles },
+    { id: "explore", label: "Explore", icon: IconCompass },
+    { id: "orders", label: "Orders", icon: IconPackage },
+    { id: "mcp", label: "MCP Hub", icon: IconTerminal },
+  ];
 
   return (
-    <main>
-      <div className="row">
-        <div>
-          <h1>Genie</h1>
-          <p className="muted">Tell me what you want to eat. I will confirm before anything is ordered.</p>
-        </div>
-        <button className="secondary" onClick={signOut} type="button">Sign out</button>
-      </div>
-
-      <div className="chat-layout">
-        <section className="card" aria-label="Conversation">
-          <div className="log" aria-live="polite">
-            {messages.length === 0 && (
-              <p className="muted">Try: “order something spicy under 300 that arrives in 30 minutes, I am vegetarian”.</p>
-            )}
-            {messages.map((m) => (
-              <div key={m.id} className={`bubble ${m.role}`}>
-                {m.text || (m.role === "assistant" && busy ? "…" : "")}
-                {m.error && <p className="error" role="alert">{m.error}</p>}
-                {m.trace.length > 0 && (
-                  <details className="trace">
-                    <summary>Tool calls ({m.trace.length})</summary>
-                    <ol>
-                      {m.trace.map((step) => (
-                        <li key={step.id}>
-                          <strong>{step.name}</strong>{" "}
-                          <span className={step.status === "ok" ? "ok" : step.status === "failed" ? "error" : ""}>
-                            {step.status === "running" ? "running…" : step.summary}
-                          </span>
-                          <br />
-                          <code>{JSON.stringify(step.args)}</code>
-                        </li>
-                      ))}
-                    </ol>
-                  </details>
-                )}
+    <>
+      <div className="ambient-bg" />
+      <div className="page-shell app-shell">
+        <header className="navbar">
+          <div className="nav-left">
+            <div className="brand-lockup" style={{ cursor: "pointer" }} onClick={() => setTab("chat")}>
+              <GenieMark size={32} />
+              <div style={{ display: "flex", flexDirection: "column" }}>
+                <span className="brand-name" style={{ fontSize: "1.1rem" }}>Twiggy Genie</span>
+                <span style={{ fontSize: "0.66rem", color: "var(--muted)", fontWeight: 600 }}>
+                  {profile.city ?? "Select city"}
+                </span>
               </div>
-            ))}
-            <div ref={logEnd} />
+            </div>
           </div>
 
-          <form className="composer" onSubmit={send}>
-            <label htmlFor="message" className="sr-only">Message</label>
-            <textarea
-              id="message"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask Genie…"
-              maxLength={2000}
-              rows={2}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  e.currentTarget.form?.requestSubmit();
-                }
-              }}
-            />
-            <button type="submit" disabled={busy || !input.trim()}>Send</button>
-          </form>
-          {notice && <p className="muted">{notice}</p>}
-        </section>
+          <nav className="nav-tabs desktop-nav-tabs" aria-label="Workspace views">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button key={item.id} type="button" className={`nav-tab ${tab === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}>
+                  <Icon size={15} />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
 
-        <aside className="card" aria-label="Cart">
-          <h2>Your cart</h2>
-          {!cart || cart.items.length === 0 ? (
-            <p className="muted">Your cart is empty.</p>
-          ) : (
-            <>
-              <p className="muted">
-                {cart.restaurant?.name}
-                {cart.restaurant && !cart.restaurant.is_open ? " (closed)" : ""}
-              </p>
-              <ul className="cart-list">
-                {cart.items.map((item) => (
-                  <li key={item.dish_id}>
-                    <span>{item.quantity} × {item.name}</span>
-                    <span>₹{item.line_total}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="total">
-                <span>Subtotal</span>
-                <span>₹{cart.subtotal}</span>
-              </div>
-              {cart.eta_minutes !== null && <p className="muted">Estimated arrival: about {cart.eta_minutes} min</p>}
-              {cart.over_budget && <p className="error">Above your default budget of ₹{cart.default_budget}.</p>}
-              {cart.blocked_items.length > 0 && (
-                <p className="error">These items no longer match your profile and must be removed: {cart.blocked_items.map((b) => b.name).join(", ")}</p>
+          <div className="nav-right">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProfileOpen(true)}>
+              <IconSliders size={14} />
+              <span style={{ textTransform: "capitalize" }}>{profile.diet}</span>
+              {profile.allergens.length > 0 && (
+                <span className="pill pill-danger" style={{ padding: "1px 6px", fontSize: "0.64rem" }}>
+                  {profile.allergens.length}
+                </span>
               )}
-            </>
-          )}
-        </aside>
+            </button>
+
+            <button type="button" className="btn btn-ghost btn-sm mobile-cart-fab" onClick={() => setMobileCartOpen(true)} aria-label="Open cart">
+              <IconBag size={15} />
+              {cartCount > 0 && <span className="tab-count">{cartCount}</span>}
+            </button>
+
+            <button type="button" className="icon-btn" onClick={toggleTheme} aria-label="Toggle theme">
+              {theme === "dark" ? <IconSun size={15} /> : <IconMoon size={15} />}
+            </button>
+
+            <button type="button" className="icon-btn" onClick={signOut} aria-label="Sign out" title="Sign out">
+              <IconLogOut size={15} />
+            </button>
+          </div>
+        </header>
+
+        <div className="mobile-tabs-bar">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button key={item.id} type="button" className={`nav-tab ${tab === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}>
+                <Icon size={14} /> {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <main className="workspace-grid">
+          <div className="main-stage">
+            {tab === "chat" && (
+              <ChatView
+                profile={profile}
+                messages={messages}
+                input={input}
+                busy={busy}
+                onInputChange={setInput}
+                onSend={sendChat}
+                onNewChat={handleNewChat}
+                onOpenExplore={() => setTab("explore")}
+              />
+            )}
+            {tab === "explore" && (
+              <ExploreView
+                token={token}
+                profile={profile}
+                cart={cart}
+                onCartChange={setCart}
+                onNotify={notify}
+                onAuthFailure={handleAuthFailure}
+              />
+            )}
+            {tab === "orders" && (
+              <OrdersView
+                token={token}
+                refreshSignal={ordersRefresh}
+                onNotify={notify}
+                onAuthFailure={handleAuthFailure}
+              />
+            )}
+            {tab === "mcp" && <McpHubView token={token} onNotify={notify} />}
+          </div>
+
+          <div className="desktop-cart-col">
+            <CartDock
+              token={token}
+              cart={cart}
+              onCartChange={setCart}
+              onOrderPlaced={handleOrderPlaced}
+              onNotify={notify}
+              onAuthFailure={handleAuthFailure}
+            />
+          </div>
+        </main>
       </div>
-    </main>
+
+      {profileOpen && (
+        <ProfileDrawer
+          token={token}
+          profile={profile}
+          onClose={() => setProfileOpen(false)}
+          onSaved={(updated) => {
+            setProfile(updated);
+            void loadCart(token);
+            notify("Guardrail profile updated", "ok");
+          }}
+          onAuthFailure={handleAuthFailure}
+        />
+      )}
+
+      {mobileCartOpen && (
+        <div className="drawer-backdrop" onClick={() => setMobileCartOpen(false)}>
+          <div className="drawer-panel" onClick={(e) => e.stopPropagation()} style={{ padding: 14 }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+              <button type="button" className="icon-btn" onClick={() => setMobileCartOpen(false)} aria-label="Close cart">
+                <IconX size={16} />
+              </button>
+            </div>
+            <div style={{ overflowY: "auto" }}>
+              <CartDock
+                token={token}
+                cart={cart}
+                onCartChange={setCart}
+                onOrderPlaced={handleOrderPlaced}
+                onNotify={notify}
+                onAuthFailure={handleAuthFailure}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className={`toast ${toast.tone}`} role="status">
+          {toast.tone === "ok" ? <IconCheck size={15} /> : <IconShieldAlert size={15} />}
+          {toast.msg}
+        </div>
+      )}
+    </>
   );
 }

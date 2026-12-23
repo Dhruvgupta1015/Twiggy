@@ -83,3 +83,18 @@ class EvalTokenIn(_Strict):
 class ChatIn(_Strict):
     conversation_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     message: str = Field(min_length=1, max_length=2000)
+
+
+class CartItemIn(_Strict):
+    dish_id: str = Field(pattern=r"^D\d{4}$")
+    quantity: int = Field(ge=0, le=20)
+    replace_restaurant: bool = False
+
+
+class PreviewOrderIn(_Strict):
+    acknowledge_over_budget: bool = False
+    confirm_high_value: bool = False
+
+
+class PlaceOrderIn(_Strict):
+    confirmation_id: str = Field(min_length=8, max_length=64)

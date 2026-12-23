@@ -5,7 +5,7 @@ Twiggy is a food delivery app with three ways to order: a REST API, an MCP serve
 All three share one set of eight tools, so the rules for diet, allergens, budget and confirmation are
 enforced in one place.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs, and [WALKTHROUGH.md](WALKTHROUGH.md) for the file map and likely walkthrough questions.
 
 ## Status
 
@@ -19,10 +19,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs
 | Guardrails in code (M5) | Built | enforced in tools; tested through agent and MCP paths |
 | Evaluation script (M6) | Built. **Results not yet produced** | harness tested with a scripted model; run `python -m evals.run_evals` with a key |
 | Streaming tool trace (G1) | Built | SSE route tested; browser smoke test |
-| Web app (Next.js) | Built | typecheck, production build, browser sign-up and chat test |
+| Web app (Next.js) | Built | typecheck, production build, SSR check (`/` and `/chat` 200); interactive Chrome QA pending remote debugging |
 | Preference memory (G2), live tracking push (G3), voice, bonus | Not built | out of scope for the four-day plan |
 
-Test suite: `77 passed` (backend), `ruff` clean for real errors. Frontend: `tsc --noEmit` and `next build` both succeed.
+Test suite: `81 passed` (backend), `ruff check app tests evals --select F,E9` clean (`All checks passed!`). Frontend: `tsc --noEmit` and `next build` (Turbopack) both succeed.
 
 ### Not yet verified
 
@@ -91,9 +91,18 @@ The confirmation is bound to the exact cart, so it fails if the cart changes or 
 | GET | `/api/me` | bearer | profile |
 | PUT | `/api/profile` | bearer | update address, city, diet, allergens, budget |
 | POST | `/api/eval/token` | none | create a test user with a profile, returns a token |
+| GET | `/api/cities` | none | supported dataset cities |
+| GET | `/api/restaurants` | bearer | search restaurants (filtered by profile diet/allergens; description stripped) |
+| GET | `/api/restaurants/{restaurant_id}/menu` | bearer | safe menu dishes with `hidden_by_diet` & `hidden_by_allergen` counts |
 | GET | `/api/cart` | bearer | current cart |
+| PUT | `/api/cart/items` | bearer | set dish quantity (`0` removes; wraps `add_to_cart`) |
+| POST | `/api/orders/preview` | bearer | check rules & issue single-use `confirmation_id` |
+| POST | `/api/orders/place` | bearer | atomically place order with `confirmation_id` |
+| GET | `/api/orders` | bearer | list the user's orders with simulated statuses |
 | GET | `/api/orders/{order_id}` | bearer | order status |
+| POST | `/api/orders/{order_id}/cancel` | bearer | cancel order while `PLACED` or `ACCEPTED` |
 | POST | `/api/genie/chat` | bearer | send a message to Genie, streamed as server-sent events |
+| GET | `/api/genie/history` | bearer | user-scoped saved conversation messages |
 | POST | `/mcp` | bearer | MCP endpoint (streamable HTTP) |
 
 ## Running the evaluation
@@ -174,7 +183,10 @@ to explain every module before the walkthrough.
 
 | Date | Tool | Used for | Developer review |
 |---|---|---|---|
-| 23 Dec 2026 | Claude (Anthropic) | initial backend, MCP server, Genie agent, tests, evaluation harness, web app, documentation | to be completed by the developer |
+| 23 Dec 2026 | Claude (Anthropic) | initial backend, MCP server, Genie agent, tests, evaluation harness, web app, documentation | to be completed by Dhruv Gupta |
+| 23 Dec 2026 | Antigravity (Google) | frontend redesign (`genie-web`), thin REST wrappers for Explore/Orders/Cart, `WALKTHROUGH.md`, verification gates, `FINAL_REPORT.md` | to be completed by Dhruv Gupta |
+
+developer review: to be completed by Dhruv Gupta
 
 ## Repository layout
 
@@ -186,4 +198,6 @@ data/           the official dataset, copied unchanged (see DATASET_README.md)
 genie-web/      Next.js web app for Genie
 render.yaml     Render Blueprint for the backend
 ARCHITECTURE.md design, data model, rules and trade-offs
+WALKTHROUGH.md  20 key files and 15 likely walkthrough questions with answers
+FINAL_REPORT.md real outputs of every verification gate
 ```
