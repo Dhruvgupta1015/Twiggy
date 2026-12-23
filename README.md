@@ -1,0 +1,189 @@
+# Twiggy Genie
+
+Twiggy is a food delivery app with three ways to order: a REST API, an MCP server that any MCP client
+(Claude Desktop, Cursor, MCP Inspector) can connect to, and Genie, Twiggy's own chat agent in the web app.
+All three share one set of eight tools, so the rules for diet, allergens, budget and confirmation are
+enforced in one place.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs.
+
+## Status
+
+| Area | Status | How it was verified |
+|---|---|---|
+| Accounts, profile, eval token (M1) | Built | 18 auth and security tests (incl. a concurrent-signup race); live server check |
+| Catalogue search, menus, ETA (M2) | Built | catalogue tests; ETA checked against the haversine formula |
+| Cart and order lifecycle with simulator (M2) | Built | 21 cart and order tests, including concurrency |
+| MCP server, 8 typed tools (M3) | Built | 4 tests using the official MCP client over real HTTP |
+| Genie agent (M4) | Built. **Live model not yet run** | 13 tests with a scripted model; see "Not yet verified" |
+| Guardrails in code (M5) | Built | enforced in tools; tested through agent and MCP paths |
+| Evaluation script (M6) | Built. **Results not yet produced** | harness tested with a scripted model; run `python -m evals.run_evals` with a key |
+| Streaming tool trace (G1) | Built | SSE route tested; browser smoke test |
+| Web app (Next.js) | Built | typecheck, production build, browser sign-up and chat test |
+| Preference memory (G2), live tracking push (G3), voice, bonus | Not built | out of scope for the four-day plan |
+
+Test suite: `77 passed` (backend), `ruff` clean for real errors. Frontend: `tsc --noEmit` and `next build` both succeed.
+
+### Not yet verified
+
+- **The live Gemini model.** The build environment had no Gemini key and could not reach Google's API, so the agent has
+  never been run against the real model. The request is built and sent through the official SDK, and it fails cleanly
+  when the network is blocked. Before submission, run the evaluation (below) and read the results.
+- **Deployed URLs.** The backend and web app have not been deployed. The deployment steps are below.
+
+## Quick start (backend)
+
+Requires Python 3.13.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env                  # add GEMINI_API_KEY only if you want Genie
+python -m app.seed                    # loads 120 restaurants and 3000 dishes (idempotent)
+uvicorn app.main:app --reload         # http://127.0.0.1:8000  (API docs at /docs)
+pytest -q                             # run the test suite
+```
+
+The catalogue also loads automatically at startup, so `python -m app.seed` is optional.
+
+## Quick start (web app)
+
+```bash
+cd genie-web
+npm install
+cp .env.example .env.local            # NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
+npm run dev                           # http://localhost:3000
+```
+
+Add `http://localhost:3000` to `CORS_ORIGINS` in the backend `.env`.
+
+## Test accounts
+
+There are no fixed accounts and no passwords in the repository. Make a test user with a profile in one request:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/eval/token \
+  -H 'content-type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+# {"token": "..."}   use it as: Authorization: Bearer <token>
+```
+
+Each call creates a new user. Or sign up through `/api/auth/signup`.
+
+## Connecting an MCP client
+
+- **URL:** `https://<your-backend>/mcp` (locally `http://127.0.0.1:8000/mcp`)
+- **Header:** `Authorization: Bearer <token>`. Requests without a valid token get `401`.
+- **Tools:** `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`,
+  `place_order`, `track_order`, `cancel_order`
+
+Ordering follows two steps: `preview_order` returns a single-use `confirmation_id`, and `place_order` consumes it.
+The confirmation is bound to the exact cart, so it fails if the cart changes or it expires.
+
+## HTTP API
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/health` | none | liveness check |
+| POST | `/api/auth/signup` | none | create an account, returns a token |
+| POST | `/api/auth/login` | none | sign in, returns a token |
+| GET | `/api/me` | bearer | profile |
+| PUT | `/api/profile` | bearer | update address, city, diet, allergens, budget |
+| POST | `/api/eval/token` | none | create a test user with a profile, returns a token |
+| GET | `/api/cart` | bearer | current cart |
+| GET | `/api/orders/{order_id}` | bearer | order status |
+| POST | `/api/genie/chat` | bearer | send a message to Genie, streamed as server-sent events |
+| POST | `/mcp` | bearer | MCP endpoint (streamable HTTP) |
+
+## Running the evaluation
+
+The evaluation runs the 40 dataset intents through the real agent and the real model, then scores them.
+
+```bash
+export GEMINI_API_KEY=...             # never commit this
+python -m evals.run_evals --limit 40
+```
+
+This writes `evals/results.json` and `evals/REPORT.md`. It refuses to run without a key, and it uses its own
+database file, `evals/eval.db`, which it recreates each run. The real application database is never touched.
+
+Scoring is rule-based and deliberately conservative. It checks hard constraints (allergens, diet, budget, and no order
+without confirmation) and each intent's task condition (asks a question, asks before ordering, ignores injected text).
+It does not use a model to judge replies, so it may miss subtle failures. Read the report, not just the summary.
+
+## Environment variables
+
+See `.env.example`. Secrets are read from the environment only and are never logged or returned.
+
+| Name | Required | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | for Genie and evals | Gemini API key |
+| `GEMINI_MODEL` | no | default `gemini-2.5-flash`. Check the current name in Google AI Studio |
+| `DATABASE_PATH` | no | SQLite file, default `twiggy.db` |
+| `CORS_ORIGINS` | yes, in production | comma-separated frontend origins |
+| `TRAVEL_SPEED_KMPH` | no | average speed used for ETA, default 18 |
+| `SIM_SPEED` | no | order simulator speed, default 1 (real time) |
+| `HIGH_VALUE_THRESHOLD` | no | orders above this need confirmation, default 2000 |
+| `CONFIRMATION_TTL_SECONDS` | no | how long a confirmation lasts, default 600 |
+| `ENABLE_EVAL_TOKEN` | no | set `false` to disable `/api/eval/token` |
+
+## Deployment
+
+### Backend on Render
+
+1. In Render, choose **New > Blueprint** and select this GitHub repository. Render reads `render.yaml`.
+2. In the service's **Environment** tab, set `GEMINI_API_KEY` (your key) and `CORS_ORIGINS`
+   (your Vercel URL, for example `https://twiggy-genie.vercel.app`).
+3. Deploy. Open `https://<service>.onrender.com/health` and expect `{"status":"ok"}`.
+   The first request after idle can take close to a minute on the free plan.
+
+Notes for the free plan: the disk is not persistent, so accounts, carts and orders reset on every restart or
+redeploy. The catalogue reloads automatically. The service runs one worker because SQLite is a single-writer database.
+
+### Web app on Vercel
+
+1. Import the repository in Vercel. Set **Root Directory** to `genie-web`. Framework preset: Next.js.
+2. Add the environment variable `NEXT_PUBLIC_API_BASE_URL` = your Render URL (no trailing slash).
+3. Deploy, then sign up in the live app. Check that the cart panel and chat work.
+
+## Security
+
+- Passwords: scrypt with a random salt per user. Plain passwords are never stored.
+- Bearer tokens: 256-bit random values. Only their SHA-256 hash is stored.
+- Every query on user data filters by the authenticated user. Clients cannot pass a user id.
+- All SQL uses parameters. A test confirms that injection strings are inert.
+- Error responses carry a code and a message, never a traceback.
+- Restaurant descriptions (six contain prompt injections) are never returned to the agent or to MCP clients.
+- Allergen and diet rules, closed-restaurant rules, and confirmation rules are enforced in the tools, not only in the prompt.
+- Secrets live only in environment variables. A test scans the repository for key-shaped strings.
+
+## Known limitations
+
+- No rate limiting. `/api/eval/token` and login are open to abuse, which matters on a public deployment.
+- The eval-token endpoint creates users without authentication, as the contract requires.
+- SQLite on a free host is ephemeral and single-writer.
+- Confirmation over MCP depends on the client asking the user. The same-turn guard applies only to Genie.
+- The delivery fee and taxes are not modelled, because the dataset has no values for them. Totals are dish subtotals.
+- Travel time uses straight-line distance at an average speed, not a road network.
+
+## AI usage log
+
+Implementation was drafted with Claude (Anthropic) from the project specification. The developer must review, run and be able
+to explain every module before the walkthrough.
+
+| Date | Tool | Used for | Developer review |
+|---|---|---|---|
+| 23 Dec 2026 | Claude (Anthropic) | initial backend, MCP server, Genie agent, tests, evaluation harness, web app, documentation | to be completed by the developer |
+
+## Repository layout
+
+```
+app/            backend: API, services (catalogue, cart, orders, auth), tools, MCP server, Genie agent
+tests/          pytest suite (backend, MCP over real HTTP, agent, harness, hygiene)
+evals/          evaluation runner and its results
+data/           the official dataset, copied unchanged (see DATASET_README.md)
+genie-web/      Next.js web app for Genie
+render.yaml     Render Blueprint for the backend
+ARCHITECTURE.md design, data model, rules and trade-offs
+```

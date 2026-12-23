@@ -1,0 +1,24 @@
+# Render Blueprint for the Twiggy backend (API, /mcp endpoint and Genie chat).
+# Secret values are entered in the Render dashboard and are never stored in this file.
+services:
+  - type: web
+    name: twiggy-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    # One worker only: SQLite is a single-writer database.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.15
+      - key: DATABASE_PATH
+        value: twiggy.db
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
