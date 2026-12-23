@@ -7,6 +7,15 @@ enforced in one place.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs, and [WALKTHROUGH.md](WALKTHROUGH.md) for the file map and likely walkthrough questions.
 
+## Live
+
+- **Web app (Vercel):** https://twiggy-iota-six.vercel.app
+- **API (Render):** https://twiggy-api-pxhp.onrender.com
+- **Health:** https://twiggy-api-pxhp.onrender.com/health
+- **MCP endpoint:** https://twiggy-api-pxhp.onrender.com/mcp (requires `Authorization: Bearer <token>`)
+
+The free Render instance sleeps when idle; the first request may take 30-60 seconds.
+
 ## Status
 
 | Area | Status | How it was verified |
