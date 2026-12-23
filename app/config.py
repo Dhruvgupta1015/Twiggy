@@ -60,7 +60,7 @@ def get_settings() -> Settings:
         database_path=os.getenv("DATABASE_PATH", str(ROOT_DIR / "twiggy.db")),
         data_dir=Path(os.getenv("DATA_DIR", str(ROOT_DIR / "data"))),
         gemini_api_key=api_key,
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         cors_origins=origins,
         # Average city speed used to turn distance into travel time (km/h).
         travel_speed_kmph=_float("TRAVEL_SPEED_KMPH", 18.0),

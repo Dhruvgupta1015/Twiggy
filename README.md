@@ -139,7 +139,7 @@ See `.env.example`. Secrets are read from the environment only and are never log
 | Name | Required | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | for Genie and evals | Gemini API key |
-| `GEMINI_MODEL` | no | default `gemini-2.5-flash`. Check the current name in Google AI Studio |
+| `GEMINI_MODEL` | no | default `gemini-3.5-flash-lite`. Check the current name in Google AI Studio |
 | `DATABASE_PATH` | no | SQLite file, default `twiggy.db` |
 | `CORS_ORIGINS` | yes, in production | comma-separated frontend origins |
 | `TRAVEL_SPEED_KMPH` | no | average speed used for ETA, default 18 |
