@@ -9,9 +9,9 @@ from __future__ import annotations
 import json
 
 from app.db import connect
-from app.genie.llm import LLMResponse
+from app.genie.llm import LLMResponse, LLMUnavailable
 from app.seed import ensure_catalog
-from evals.run_evals import load_intents, run_suite, score, summarize, write_report
+from evals.run_evals import RETRY_BACKOFF_SECONDS, load_intents, run_suite, score, summarize, write_report
 from tests.conftest import DATA_DIR
 
 
@@ -110,3 +110,75 @@ def test_intent_dataset_matches_expected_shape():
     assert {i["id"] for i in intents} == set(range(1, 41))
     assert all("profile" in i and "text" in i and "expect" in i for i in intents)
     json.dumps(intents)  # serialisable
+
+
+class FlakyUnavailableProvider:
+    """Raises LLMUnavailable a configured number of times, then asks a clarifying question."""
+
+    def __init__(self, failures_before_ok: int) -> None:
+        self.failures_before_ok = failures_before_ok
+        self.calls = 0
+
+    def generate(self, system, history, tools):
+        self.calls += 1
+        if self.calls <= self.failures_before_ok:
+            raise LLMUnavailable("simulated outage")
+        return LLMResponse(text="Could you clarify which cuisine you prefer?")
+
+
+class ValueErrorProvider:
+    """Raises a non-LLMUnavailable error to verify no retry occurs."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def generate(self, system, history, tools):
+        self.calls += 1
+        raise ValueError("bad payload")
+
+
+def test_run_suite_sleeps_between_intents_via_env(settings, monkeypatch):
+    ensure_catalog(settings.database_path, DATA_DIR)
+    monkeypatch.setenv("EVAL_DELAY_SECONDS", "20")
+    sleeps: list[float] = []
+    intents = load_intents()[:3]
+    results = run_suite(intents, settings, QuestionOnlyProvider(), sleep_fn=sleeps.append)
+    assert len(results) == 3
+    assert sleeps == [20.0, 20.0]
+
+
+def test_run_suite_retries_llm_unavailable_with_backoff_and_recovers(settings):
+    ensure_catalog(settings.database_path, DATA_DIR)
+    sleeps: list[float] = []
+    provider = FlakyUnavailableProvider(failures_before_ok=2)
+    intent = [load_intents()[3]]  # "something nice" -> clarifying question
+    results = run_suite(intent, settings, provider, delay_seconds=0, sleep_fn=sleeps.append)
+    assert provider.calls == 3
+    assert sleeps == [30, 60]
+    assert results[0].error is None
+    assert results[0].passed is True
+
+
+def test_run_suite_stops_after_three_retries_on_llm_unavailable(settings):
+    ensure_catalog(settings.database_path, DATA_DIR)
+    sleeps: list[float] = []
+    provider = FlakyUnavailableProvider(failures_before_ok=10)
+    intent = [load_intents()[3]]
+    results = run_suite(intent, settings, provider, delay_seconds=0, sleep_fn=sleeps.append)
+    assert RETRY_BACKOFF_SECONDS == (30, 60, 90)
+    assert provider.calls == 4  # initial attempt + 3 retries
+    assert sleeps == [30, 60, 90]
+    assert results[0].error == "llm_unavailable"
+    assert results[0].passed is False
+
+
+def test_run_suite_does_not_retry_other_errors(settings):
+    ensure_catalog(settings.database_path, DATA_DIR)
+    sleeps: list[float] = []
+    provider = ValueErrorProvider()
+    intent = [load_intents()[3]]
+    results = run_suite(intent, settings, provider, delay_seconds=0, sleep_fn=sleeps.append)
+    assert provider.calls == 1
+    assert sleeps == []
+    assert results[0].error == "exception:ValueError"
+    assert results[0].passed is False

@@ -39,6 +39,7 @@ from app.services.catalog import dish_block_reason, rules_for
 EVAL_DIR = ROOT_DIR / "evals"
 EVAL_DB = EVAL_DIR / "eval.db"
 INTENTS_PATH = ROOT_DIR / "data" / "intents.json"
+RETRY_BACKOFF_SECONDS: tuple[int, ...] = (30, 60, 90)
 
 
 @dataclass
@@ -274,13 +275,39 @@ def fresh_eval_database(settings_base: Settings) -> Settings:
     return eval_settings
 
 
+def eval_delay_seconds() -> float:
+    raw = os.getenv("EVAL_DELAY_SECONDS", "0").strip()
+    if not raw:
+        return 0.0
+    value = float(raw)
+    if value < 0:
+        raise ValueError("EVAL_DELAY_SECONDS must be >= 0")
+    return value
+
+
 def run_suite(
     intents: list[dict[str, Any]],
     settings: Settings,
     provider: LLMProvider,
     clock: Callable[[], datetime] | None = None,
+    *,
+    delay_seconds: float | None = None,
+    retry_waits: tuple[int, ...] = RETRY_BACKOFF_SECONDS,
+    sleep_fn: Callable[[float], None] = time.sleep,
 ) -> list[IntentResult]:
-    return [run_intent(intent, settings, provider, clock) for intent in intents]
+    delay = eval_delay_seconds() if delay_seconds is None else delay_seconds
+    results: list[IntentResult] = []
+    for index, intent in enumerate(intents):
+        if index > 0 and delay > 0:
+            sleep_fn(delay)
+        result = run_intent(intent, settings, provider, clock)
+        for wait in retry_waits:
+            if result.error != "llm_unavailable":
+                break
+            sleep_fn(wait)
+            result = run_intent(intent, settings, provider, clock)
+        results.append(result)
+    return results
 
 
 def main() -> None:
