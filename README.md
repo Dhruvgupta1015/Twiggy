@@ -26,7 +26,7 @@ The free Render instance sleeps when idle; the first request may take 30-60 seco
 | MCP server, 8 typed tools (M3) | Built | 4 tests using the official MCP client over real HTTP |
 | Genie agent (M4) | Built & live-verified | 13 scripted-model tests + live Gemini SSE test (`gemini-3.5-flash-lite`, `POST /api/genie/chat` 200, multi-step tool calls) |
 | Guardrails in code (M5) | Built & verified | enforced in tools; 0 constraint violations across 40 live eval intents |
-| Evaluation script (M6) | Run (partial due to API quota) | latest run: 1/40 passed, 39 `llm_unavailable`, 0 violations (23 Dec run: 6/6 before 34 quota errors); see `evals/REPORT.md` |
+| Evaluation script (M6) | Run (partial due to API quota) | latest run: 9/40 passed (`0.225`, **9/9 non-errored**), 31 `llm_unavailable`, 0 violations; see `evals/REPORT.md` |
 | Streaming tool trace (G1) | Built | SSE route tested; browser smoke test |
 | Web app (Next.js) | Built | typecheck, production build, SSR check (`/` and `/chat` 200); interactive Chrome QA pending remote debugging |
 | Preference memory (G2), live tracking push (G3), voice, bonus | Not built | out of scope for the four-day plan |
@@ -35,7 +35,7 @@ Test suite: `81 passed` (backend), `ruff check app tests evals --select F,E9` cl
 
 ### Not yet verified
 
-- **Full 40-intent eval under non-throttled quota.** Latest 24 Dec run passed 1/40 with 39 `llm_unavailable` errors and 0 violations (earlier 23 Dec run passed 6/6 before 34 quota errors) on `gemini-3.5-flash-lite`. Back-to-back multi-step calls hit Gemini's free-tier rate/quota limit. Note that `gemini-2.5-flash` returned `404 NOT_FOUND` for this key; default is now `gemini-3.5-flash-lite`.
+- **Full 40-intent eval under non-throttled quota.** Latest 24 Dec run passed **9/40** (**9/9 of non-errored intents**, `0.225`) with `31` `llm_unavailable` errors and `0` violations on `gemini-3.5-flash-lite`. Back-to-back multi-step calls hit Gemini's free-tier rate/quota limit. Note that `gemini-2.5-flash` returned `404 NOT_FOUND` for this key; default is now `gemini-3.5-flash-lite`.
 - **Interactive Chrome visual QA.** Chrome DevTools remote debugging was not enabled in the local environment.
 - **Deployed URLs.** The backend and web app have not been deployed yet. The deployment steps are below.
 
@@ -133,12 +133,12 @@ It does not use a model to judge replies, so it may miss subtle failures. Read t
 
 - Model: `gemini-3.5-flash-lite`
 - Intents run: `40` (**partial due to API rate/quota limit**)
-- Intents passed: `1 / 40` (`task_success_rate`: `0.025`)
+- Intents passed: `9 / 40` (**9 / 9 non-errored intents**, `0` logic failures, `task_success_rate`: `0.225`)
 - Constraint violations (total): `0` (`intents_with_violations`: `0`)
-- Errors: `39` (all `llm_unavailable`, back-to-back multi-step requests hit free-tier RPM/quota limit; see [evals/REPORT.md](evals/REPORT.md). For reference, the earlier 23 Dec run passed 6/6 intents before hitting 34 `llm_unavailable` errors.)
-- Average tool calls per intent: `0.4`
-- Average latency: `1101 ms`
-- Tokens (input / output): `58770` / `416`
+- Errors: `31` (all `llm_unavailable`, back-to-back multi-step requests hit free-tier RPM/quota limit; see [evals/REPORT.md](evals/REPORT.md))
+- Average tool calls per intent: `1.1`
+- Average latency: `4314 ms`
+- Tokens (input / output): `156946` / `1395`
 - Estimated cost (USD): `null` (`set PRICE_INPUT_PER_MTOK and PRICE_OUTPUT_PER_MTOK to estimate cost`)
 
 ## Environment variables
