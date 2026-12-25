@@ -31,7 +31,7 @@ The free Render instance sleeps when idle; the first request may take 30-60 seco
 | Web app (Next.js) | Built | typecheck, production build, SSR check (`/` and `/chat` 200); interactive Chrome QA pending remote debugging |
 | Preference memory (G2), live tracking push (G3), voice, bonus | Not built | out of scope for the four-day plan |
 
-Test suite: `85 passed` (backend, including 4 pacing/retry tests), `ruff check app tests evals --select F,E9` clean (`All checks passed!`). Frontend: `tsc --noEmit` and `next build` (Turbopack) both succeed.
+Test suite: `86 passed` (backend, including 4 pacing/retry tests), `ruff check app tests evals --select F,E9` clean (`All checks passed!`). Frontend: `tsc --noEmit` and `next build` (Turbopack) both succeed.
 
 ### Not yet verified
 
