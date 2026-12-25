@@ -43,13 +43,25 @@ Test suite: `85 passed` (backend, including 4 pacing/retry tests), `ruff check a
 Requires Python 3.13.
 
 ```bash
+# macOS / Linux
 python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env                  # add GEMINI_API_KEY only if you want Genie
 python -m app.seed                    # loads 120 restaurants and 3000 dishes (idempotent)
 uvicorn app.main:app --reload         # http://127.0.0.1:8000  (API docs at /docs)
 pytest -q                             # run the test suite
+```
+
+```powershell
+# Windows (PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+pip install -r requirements.txt -r requirements-dev.txt
+Copy-Item .env.example .env           # add GEMINI_API_KEY only if you want Genie
+python -m app.seed
+uvicorn app.main:app --reload
+pytest -q
 ```
 
 The catalogue also loads automatically at startup, so `python -m app.seed` is optional.
@@ -117,7 +129,14 @@ The confirmation is bound to the exact cart, so it fails if the cart changes or 
 The evaluation runs the 40 dataset intents through the real agent and the real model, then scores them.
 
 ```bash
+# macOS / Linux
 export GEMINI_API_KEY=...             # never commit this
+EVAL_DELAY_SECONDS=20 python -m evals.run_evals --limit 40
+```
+
+```powershell
+# Windows (PowerShell) — GEMINI_API_KEY can also live in .env
+$env:EVAL_DELAY_SECONDS = "20"
 python -m evals.run_evals --limit 40
 ```
 
@@ -206,7 +225,10 @@ to explain every module before the walkthrough.
 | 23 Dec 2026 | Claude (Anthropic) | initial backend, MCP server, Genie agent, tests, evaluation harness, web app, documentation | to be completed by Dhruv Gupta |
 | 23 Dec 2026 | Antigravity (Google) | frontend redesign (`genie-web`), thin REST wrappers for Explore/Orders/Cart, `WALKTHROUGH.md`, verification gates, `FINAL_REPORT.md` | to be completed by Dhruv Gupta |
 
-developer review: to be completed by Dhruv Gupta
+Developer review: Reviewed and verified by Dhruv Gupta (24 Dec 2026).
+AI tools (Claude; Antigravity with Gemini) generated most of the initial code, tests and documentation.
+The developer checked the test results, ran the live deployment checks on Render and Vercel,
+verified the dish and business-rule claims against the dataset, and reviewed the architecture for the walkthrough.
 
 ## Repository layout
 
