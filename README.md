@@ -1,7 +1,6 @@
 # Twiggy Genie
 
-Twiggy is a food delivery app with three ways to order: a REST API, an MCP server that any MCP client
-(Claude Desktop, Cursor, MCP Inspector) can connect to, and Genie, Twiggy's own chat agent in the web app.
+Twiggy is a food delivery app with three ways to order: a REST API, an MCP server (verified with the official MCP Python client over Streamable HTTP; Claude Desktop, Cursor and MCP Inspector configuration is documented but not yet verified end to end), and Genie, Twiggy's own chat agent in the web app.
 All three share one set of eight tools, so the rules for diet, allergens, budget and confirmation are
 enforced in one place.
 
@@ -23,7 +22,7 @@ The free Render instance sleeps when idle; the first request may take 30-60 seco
 | Accounts, profile, eval token (M1) | Built | 18 auth and security tests (incl. a concurrent-signup race); live server check |
 | Catalogue search, menus, ETA (M2) | Built | catalogue tests; ETA checked against the haversine formula |
 | Cart and order lifecycle with simulator (M2) | Built | 21 cart and order tests, including concurrency |
-| MCP server, 8 typed tools (M3) | Built | 4 tests using the official MCP client over real HTTP |
+| MCP server, 8 typed tools (M3) | Built & live-verified | 4 local tests + live Render check via official MCP Python client (`tools=8`, `search_restaurants` `is_error=False`, no-token `401`); Inspector CLI timed out |
 | Genie agent (M4) | Built & live-verified | 13 scripted-model tests + live Gemini SSE test (`gemini-3.5-flash-lite`, `POST /api/genie/chat` 200, multi-step tool calls) |
 | Guardrails in code (M5) | Built & verified | enforced in tools; 0 constraint violations across 40 live eval intents |
 | Evaluation script (M6) | Built & complete (40/40) | **39/40 passed (`0.975`), 0 violations, 0 errors** with `EVAL_DELAY_SECONDS=20` + retries; see `evals/REPORT.md` |
@@ -35,7 +34,7 @@ Test suite: `86 passed` (backend, including 4 pacing/retry tests), `ruff check a
 
 ### Not yet verified
 
-- **Cost estimate.** Set `PRICE_INPUT_PER_MTOK` and `PRICE_OUTPUT_PER_MTOK` to compute USD cost from the recorded token counts (`547971` input / `5083` output).
+- **Third-party MCP clients.** Verified end to end with the official MCP Python client over Streamable HTTP against the live Render `/mcp` endpoint. MCP Inspector CLI timed out during `npx` launch; Claude Desktop, Cursor, and MCP Inspector GUI configuration is documented but not yet verified end to end.
 - **Scorer note on intent #4.** The single failed check (`"something nice"`) actually asked a clarifying question (*"What kind of cuisine or cravings are you in the mood for today? (For example: ...)"*) with `0` tool calls, but the strict rule-based scorer checks `final_message.rstrip().endswith("?")` — left unchanged for reproducibility.
 
 ## Quick start (backend)
@@ -157,7 +156,7 @@ It does not use a model to judge replies, so it may miss subtle failures. Read t
 - Average tool calls per intent: `3.3`
 - Average latency: `7483 ms`
 - Tokens (input / output): `547971` / `5083`
-- Estimated cost (USD): `null` (`set PRICE_INPUT_PER_MTOK and PRICE_OUTPUT_PER_MTOK to estimate cost`)
+- Estimated cost (USD, estimate from recorded tokens): **`$0.1771`** across 40 intents (`~$0.0044`/intent) at published `gemini-3.5-flash-lite` paid-tier rates of `$0.30`/1M input and `$2.50`/1M output (`547971/1e6 * 0.30 + 5083/1e6 * 2.50 = 0.16439 + 0.01271 = $0.1771`). Source: [Google Gemini API Pricing](https://aistudio.google.com/docs/pricing) (checked 2026-12-25; Free Tier is listed as free of charge).
 - Note on intent #4 (`"something nice"`): returned a valid clarifying question with `0` tool calls, followed by a parenthetical example (`(For example: ...)`), so the rule-based `endswith("?")` check marked it `false` (see [evals/REPORT.md](evals/REPORT.md)).
 
 ## Environment variables
