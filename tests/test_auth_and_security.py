@@ -92,10 +92,28 @@ def test_protected_routes_require_valid_token(client):
 
 def test_users_cannot_read_each_others_profile_or_cart(client):
     alice = eval_user(client, diet="veg", allergens=["peanut"], city="Bengaluru")
-    bob = eval_user(client, diet="nonveg", allergens=[], city="Mumbai")
+    bob = eval_user(client, diet="nonveg", allergens=[], city="Mumbai", budget=5000)
     assert client.get("/api/me", headers=alice).json()["city"] == "Bengaluru"
     assert client.get("/api/me", headers=bob).json()["city"] == "Mumbai"
+
+    # Put a real item in Bob's cart so Alice's emptiness check is non-vacuous.
+    bob_rest_id = client.get("/api/restaurants", headers=bob, params={"limit": 1}).json()["restaurants"][0]["id"]
+    bob_dish_id = client.get(f"/api/restaurants/{bob_rest_id}/menu", headers=bob).json()["dishes"][0]["id"]
+    added = client.put(
+        "/api/cart/items",
+        headers=bob,
+        json={"dish_id": bob_dish_id, "quantity": 2, "replace_restaurant": False},
+    )
+    assert added.status_code == 200
     assert client.get("/api/cart", headers=alice).json()["items"] == []
+    # Alice removing that dish id affects only her own empty cart, never Bob's.
+    client.put(
+        "/api/cart/items",
+        headers=alice,
+        json={"dish_id": bob_dish_id, "quantity": 0, "replace_restaurant": False},
+    )
+    bob_cart = client.get("/api/cart", headers=bob).json()["items"]
+    assert len(bob_cart) == 1 and bob_cart[0]["dish_id"] == bob_dish_id and bob_cart[0]["quantity"] == 2
 
 
 def test_profile_update_validates_and_normalises(client):

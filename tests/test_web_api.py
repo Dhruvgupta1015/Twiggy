@@ -90,3 +90,37 @@ def test_history_endpoint_returns_empty_for_new_conversation(client: TestClient)
     res = client.get("/api/genie/history", headers=headers, params={"conversation_id": "conv-abcdef1234"})
     assert res.status_code == 200
     assert res.json() == {"messages": []}
+
+
+def test_cross_user_cannot_read_or_cancel_order_or_clear_cart(client: TestClient):
+    owner = eval_user(client, diet="nonveg", city="Bengaluru", budget=5000)
+    other = eval_user(client, diet="nonveg", city="Bengaluru", budget=5000)
+
+    rest_id = client.get("/api/restaurants", headers=owner, params={"limit": 1}).json()["restaurants"][0]["id"]
+    dish_id = client.get(f"/api/restaurants/{rest_id}/menu", headers=owner).json()["dishes"][0]["id"]
+    assert client.put(
+        "/api/cart/items",
+        headers=owner,
+        json={"dish_id": dish_id, "quantity": 1, "replace_restaurant": False},
+    ).status_code == 200
+
+    # Other user cannot read or remove the owner's cart item.
+    assert client.get("/api/cart", headers=other).json()["items"] == []
+    client.put(
+        "/api/cart/items",
+        headers=other,
+        json={"dish_id": dish_id, "quantity": 0, "replace_restaurant": False},
+    )
+    assert len(client.get("/api/cart", headers=owner).json()["items"]) == 1
+
+    conf_id = client.post(
+        "/api/orders/preview",
+        headers=owner,
+        json={"acknowledge_over_budget": False, "confirm_high_value": False},
+    ).json()["confirmation_id"]
+    order_id = client.post("/api/orders/place", headers=owner, json={"confirmation_id": conf_id}).json()["order_id"]
+
+    # Other user cannot track or cancel the owner's order; owner's order stays PLACED.
+    assert client.get(f"/api/orders/{order_id}", headers=other).status_code == 404
+    assert client.post(f"/api/orders/{order_id}/cancel", headers=other).status_code == 404
+    assert client.get(f"/api/orders/{order_id}", headers=owner).json()["status"] == "PLACED"
