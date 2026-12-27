@@ -169,3 +169,78 @@ export const DIET_OPTIONS: { value: Diet; label: string; rule: string; badge: st
   { value: "eggetarian", label: "Eggetarian", rule: "Veg or egg dishes", badge: "EGG" },
   { value: "nonveg", label: "Non-veg", rule: "All dishes allowed", badge: "ALL" },
 ];
+
+export type GroupCartItem = CartItem & {
+  added_by_user_id: string;
+};
+
+export type GroupBlockedItem = {
+  dish_id: string;
+  name: string;
+  reason: string;
+  member_user_ids: string[];
+};
+
+export type GroupCart = {
+  group_id: string;
+  host_user_id: string;
+  members: string[];
+  items: GroupCartItem[];
+  subtotal: number;
+  default_budget: number;
+  over_budget: boolean;
+  restaurant: { id: string; name: string; is_open: boolean } | null;
+  eta_minutes: number | null;
+  blocked_items: GroupBlockedItem[];
+};
+
+export type CreateGroupResponse = {
+  group_id: string;
+  invite_code: string;
+  host_user_id: string;
+  restaurant_id: string | null;
+  members: string[];
+  created_at: string;
+};
+
+export type JoinGroupResponse = {
+  group_id: string;
+  host_user_id: string;
+  restaurant_id: string | null;
+  members: string[];
+  created_at: string;
+};
+
+export type LeaveGroupResponse = {
+  group_id: string;
+  left: boolean;
+  group_deleted: boolean;
+};
+
+export type GroupPreviewResponse =
+  | {
+      group_id: string;
+      status: "needs_user_confirmation";
+      reasons: ("over_budget" | "high_value_order")[];
+      message: string;
+      restaurant: { id: string; name: string };
+      items: GroupCartItem[];
+      subtotal: number;
+      eta_minutes: number;
+      default_budget: number;
+      high_value_threshold: number;
+    }
+  | {
+      group_id: string;
+      status: "ready";
+      confirmation_id: string;
+      expires_at: string;
+      over_budget: boolean;
+      high_value: boolean;
+      restaurant: { id: string; name: string };
+      items: GroupCartItem[];
+      subtotal: number;
+      eta_minutes: number;
+      default_budget: number;
+      high_value_threshold: number;
+    };

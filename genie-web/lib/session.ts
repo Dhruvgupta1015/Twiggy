@@ -4,6 +4,7 @@
 const TOKEN_KEY = "twiggy.token";
 const CONVERSATION_KEY = "twiggy.conversation";
 const THEME_KEY = "twiggy.theme";
+const GROUP_KEY = "twiggy.group_id";
 
 export type ThemeMode = "dark" | "light";
 
@@ -27,6 +28,31 @@ export function clearSession(): void {
   try {
     window.localStorage.removeItem(TOKEN_KEY);
     window.localStorage.removeItem(CONVERSATION_KEY);
+    window.localStorage.removeItem(GROUP_KEY);
+  } catch {
+    // ignored
+  }
+}
+
+export function getGroupId(): string | null {
+  try {
+    return window.localStorage.getItem(GROUP_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setGroupId(groupId: string): void {
+  try {
+    window.localStorage.setItem(GROUP_KEY, groupId);
+  } catch {
+    // ignored
+  }
+}
+
+export function clearGroupId(): void {
+  try {
+    window.localStorage.removeItem(GROUP_KEY);
   } catch {
     // ignored
   }

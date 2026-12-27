@@ -3,12 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { clearSession, getConversationId, getTheme, getToken, newConversationId, setTheme, type ThemeMode } from "@/lib/session";
+import { clearGroupId, clearSession, getConversationId, getGroupId, getTheme, getToken, newConversationId, setGroupId, setTheme, type ThemeMode } from "@/lib/session";
 import { GenieEvent, streamChat } from "@/lib/sse";
 import type { Cart, HistoryEntry, Order, Profile } from "@/lib/types";
 import { CartDock } from "@/components/CartDock";
 import { ChatView, type ChatMessage, type TraceStep } from "@/components/ChatView";
 import { ExploreView } from "@/components/ExploreView";
+import { GroupsView } from "@/components/GroupsView";
 import { McpHubView } from "@/components/McpHubView";
 import { OrdersView } from "@/components/OrdersView";
 import { ProfileDrawer } from "@/components/ProfileDrawer";
@@ -25,10 +26,11 @@ import {
   IconSparkles,
   IconSun,
   IconTerminal,
+  IconUsers,
   IconX,
 } from "@/components/Icons";
 
-type Tab = "chat" | "explore" | "orders" | "mcp";
+type Tab = "chat" | "explore" | "groups" | "orders" | "mcp";
 
 function summarise(name: string, result: { ok: boolean; data?: unknown; error?: { code: string; message: string } }): string {
   if (!result.ok) return `${result.error?.code ?? "error"}`;
@@ -69,6 +71,8 @@ export default function WorkspacePage() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [ordersRefresh, setOrdersRefresh] = useState(0);
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
+  const [groupsRefresh, setGroupsRefresh] = useState(0);
   const [toast, setToast] = useState<{ msg: string; tone: "ok" | "danger" } | null>(null);
 
   const nextId = useRef(1);
@@ -175,6 +179,7 @@ export default function WorkspacePage() {
     const convId = getConversationId();
     setTokenState(stored);
     setConversationId(convId);
+    setActiveGroupId(getGroupId());
 
     void api<Profile>("/api/me", { token: stored })
       .then((p) => {
@@ -282,9 +287,16 @@ export default function WorkspacePage() {
   const navItems: { id: Tab; label: string; icon: typeof IconSparkles }[] = [
     { id: "chat", label: "Genie AI", icon: IconSparkles },
     { id: "explore", label: "Explore", icon: IconCompass },
+    { id: "groups", label: "Groups", icon: IconUsers },
     { id: "orders", label: "Orders", icon: IconPackage },
     { id: "mcp", label: "MCP Hub", icon: IconTerminal },
   ];
+
+  function handleSelectGroup(gid: string | null) {
+    setActiveGroupId(gid);
+    if (gid) setGroupId(gid);
+    else clearGroupId();
+  }
 
   return (
     <>
@@ -371,7 +383,21 @@ export default function WorkspacePage() {
                 token={token}
                 profile={profile}
                 cart={cart}
+                activeGroupId={activeGroupId}
                 onCartChange={setCart}
+                onGroupChanged={() => setGroupsRefresh((n) => n + 1)}
+                onNotify={notify}
+                onAuthFailure={handleAuthFailure}
+              />
+            )}
+            {tab === "groups" && (
+              <GroupsView
+                token={token}
+                profile={profile}
+                activeGroupId={activeGroupId}
+                refreshSignal={groupsRefresh}
+                onSelectGroup={handleSelectGroup}
+                onOrderPlaced={handleOrderPlaced}
                 onNotify={notify}
                 onAuthFailure={handleAuthFailure}
               />
