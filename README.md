@@ -14,6 +14,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs
 
 The free Render instance sleeps when idle; the first request may take 30-60 seconds.
 
+Free Render plan: the SQLite database resets on restart or redeploy. Restaurants and dishes are
+re-seeded automatically at startup. Users, carts, orders and groups do not survive a restart.
+For the demo, use Quick demo on the web app to create a fresh user.
+
 ## Status
 
 | Area | Status | How it was verified |
