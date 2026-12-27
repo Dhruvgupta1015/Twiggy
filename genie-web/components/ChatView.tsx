@@ -3,6 +3,7 @@
 import { FormEvent, Fragment, ReactNode, useEffect, useRef, useState } from "react";
 import type { Profile } from "@/lib/types";
 import { GenieMark, IconCheck, IconCompass, IconMic, IconSend, IconShieldAlert, IconSparkles, IconTrash } from "./Icons";
+import { WeatherStrip } from "./WeatherStrip";
 
 type SpeechRecognitionEventLike = {
   results: ArrayLike<{
@@ -383,6 +384,8 @@ export function ChatView({
         )}
         <div ref={logEnd} />
       </div>
+
+      <WeatherStrip city={profile.city} onPick={onInputChange} />
 
       <form className="composer-wrap" onSubmit={handleSubmit}>
         <div className="composer-box">
