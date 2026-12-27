@@ -21,7 +21,7 @@ The free Render instance sleeps when idle; the first request may take 30-60 seco
 | Accounts, profile, eval token (M1) | Built | 18 auth and security tests (incl. a concurrent-signup race); live server check |
 | Catalogue search, menus, ETA (M2) | Built | catalogue tests; ETA checked against the haversine formula |
 | Cart and order lifecycle with simulator (M2) | Built | 21 cart and order tests, including concurrency |
-| MCP server, 11 typed tools (M3) | Built & live-verified (8 personal verified live; 3 group tools added in PR #6) | local Streamable HTTP tests cover all 11 tools + formal `outputSchema`; live Render check verified 8 tools before group merge (`search_restaurants` `is_error=False`, no-token `401`); Inspector CLI timed out |
+| MCP server, 11 typed tools (M3) | Built; 8 personal tools live-verified before PR #6; 3 group tools tested locally, not yet live-verified on Render | local Streamable HTTP tests cover all 11 tools + formal `outputSchema`; live Render check verified 8 tools before group merge (`search_restaurants` `is_error=False`, no-token `401`); Inspector CLI timed out |
 | Genie agent (M4) | Built & live-verified | 13+ scripted-model tests + live Gemini SSE test (`gemini-3.5-flash-lite`, `POST /api/genie/chat` 200, multi-step tool calls) |
 | Guardrails in code (M5) | Built & verified | enforced in tools; 0 constraint violations across 40 live eval intents; member-wide checks on group orders |
 | Evaluation script (M6) | Built & complete (40/40) | **39/40 passed (`0.975`), 0 violations, 0 errors** with `EVAL_DELAY_SECONDS=20` + retries; see `evals/REPORT.md` |
