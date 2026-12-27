@@ -1,5 +1,7 @@
 # Twiggy Genie
 
+[![CI](https://github.com/Dhruvgupta1015/Twiggy/actions/workflows/ci.yml/badge.svg)](https://github.com/Dhruvgupta1015/Twiggy/actions/workflows/ci.yml)
+
 Twiggy is a food delivery app with three ways to order: a REST API, an MCP server (verified with the official MCP Python client over Streamable HTTP; Claude Desktop, Cursor and MCP Inspector configuration is documented but not yet verified end to end), and Genie, Twiggy's own chat agent in the web app.
 The MCP server exposes 11 typed tools (including 3 group-order tools); Genie uses the 8 personal-cart tools, so diet, allergens, budget and confirmation rules are enforced in one place.
 
