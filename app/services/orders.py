@@ -164,7 +164,7 @@ def place_order(
         row = conn.execute(
             "SELECT * FROM confirmations WHERE id = ? AND user_id = ?", (confirmation_id, user_id)
         ).fetchone()
-        if row is None:
+        if row is None or row["group_id"] is not None:
             raise ServiceError("confirmation_invalid", "confirmation_id is not valid for this account")
         if row["used_at"] is not None:
             raise ServiceError("confirmation_already_used", "this order was already placed")

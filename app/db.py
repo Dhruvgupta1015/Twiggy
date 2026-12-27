@@ -78,6 +78,29 @@ CREATE TABLE IF NOT EXISTS cart_items (
     PRIMARY KEY (user_id, dish_id)
 );
 
+CREATE TABLE IF NOT EXISTS groups (
+    id            TEXT PRIMARY KEY,
+    host_user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash     TEXT NOT NULL UNIQUE,
+    restaurant_id TEXT REFERENCES restaurants(id),
+    created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS group_members (
+    group_id  TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    joined_at TEXT NOT NULL,
+    PRIMARY KEY (group_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS group_cart_items (
+    group_id         TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    dish_id          TEXT NOT NULL REFERENCES dishes(id),
+    quantity         INTEGER NOT NULL CHECK (quantity > 0),
+    added_by_user_id TEXT NOT NULL REFERENCES users(id),
+    PRIMARY KEY (group_id, dish_id)
+);
+
 CREATE TABLE IF NOT EXISTS confirmations (
     id                 TEXT PRIMARY KEY,
     user_id            TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -88,17 +111,20 @@ CREATE TABLE IF NOT EXISTS confirmations (
     created_at         TEXT NOT NULL,
     expires_at         TEXT NOT NULL,
     used_at            TEXT,
-    turn_id            TEXT
+    turn_id            TEXT,
+    group_id           TEXT REFERENCES groups(id)
 );
 
 CREATE TABLE IF NOT EXISTS orders (
-    id            TEXT PRIMARY KEY,
-    user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    restaurant_id TEXT NOT NULL REFERENCES restaurants(id),
-    subtotal      INTEGER NOT NULL,
-    eta_minutes   INTEGER NOT NULL,
-    placed_at     TEXT NOT NULL,
-    cancelled_at  TEXT
+    id                TEXT PRIMARY KEY,
+    user_id           TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    restaurant_id     TEXT NOT NULL REFERENCES restaurants(id),
+    subtotal          INTEGER NOT NULL,
+    eta_minutes       INTEGER NOT NULL,
+    placed_at         TEXT NOT NULL,
+    cancelled_at      TEXT,
+    group_id          TEXT REFERENCES groups(id),
+    placed_by_user_id TEXT REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 
@@ -136,8 +162,18 @@ def connect(path: str) -> sqlite3.Connection:
     return conn
 
 
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in existing:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    # Idempotent upgrades for databases created before group orders existed.
+    _ensure_column(conn, "confirmations", "group_id", "TEXT REFERENCES groups(id)")
+    _ensure_column(conn, "orders", "group_id", "TEXT REFERENCES groups(id)")
+    _ensure_column(conn, "orders", "placed_by_user_id", "TEXT REFERENCES users(id)")
 
 
 @contextmanager
