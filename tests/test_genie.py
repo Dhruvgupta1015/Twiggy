@@ -323,3 +323,11 @@ def test_chat_route_rejects_bad_conversation_id(settings):
         headers = eval_user(c)
         response = c.post("/api/genie/chat", headers=headers, json={"conversation_id": "bad id!", "message": "hi"})
         assert response.status_code == 422
+
+
+def test_system_prompt_contains_language_rule():
+    from app.genie.prompts import SYSTEM_PROMPT
+
+    assert "Reply in the same language as the user's latest message." in SYSTEM_PROMPT
+    assert "If the latest message is in English, reply in English" in SYSTEM_PROMPT
+    assert "Hindi (Devanagari) or Hinglish (Roman Hindi)" in SYSTEM_PROMPT
