@@ -21,6 +21,7 @@ HTTP_STATUS_BY_CODE: dict[str, int] = {
     "cannot_cancel": 409,
     "cart_changed_since_preview": 409,
     "host_cannot_leave": 409,
+    "group_dish_blocked": 409,
     "not_host": 403,
     "not_item_owner": 403,
     "llm_not_configured": 503,

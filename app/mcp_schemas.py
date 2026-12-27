@@ -90,6 +90,7 @@ class BlockedItem(BaseModel):
     dish_id: str
     name: str
     reason: str
+    member_user_ids: list[str] | None = None
 
 
 class CartData(BaseModel):
