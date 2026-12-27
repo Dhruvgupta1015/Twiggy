@@ -23,8 +23,8 @@ flowchart LR
         API[HTTP routes<br/>auth, profile, cart, orders]
         GENIE[Genie agent<br/>SSE chat]
         MCP[MCP server<br/>/mcp]
-        TOOLS[Tool layer<br/>8 tools, validated args]
-        SVC[Services<br/>catalog, cart, orders, auth]
+        TOOLS[Tool layer<br/>11 tools (8 for Genie)]
+        SVC[Services<br/>catalog, cart, orders, groups, auth]
         DB[(SQLite)]
     end
 
@@ -66,12 +66,14 @@ app/
   models.py        request validation (pydantic, extra fields rejected)
   errors.py        ServiceError with stable codes and HTTP status mapping
   api.py           REST routes
-  tools.py         the 8 tools: argument models, handlers, call_tool() dispatcher
-  mcp_server.py    MCP tool declarations, bearer lookup per request
+  tools.py         the 11 tools: argument models, handlers, call_tool() dispatcher (8 exposed to Genie)
+  mcp_server.py    MCP tool declarations, formal outputSchema, bearer lookup per request
+  mcp_schemas.py   Pydantic output models for all 11 MCP tools
   services/
     auth.py        accounts, profiles, token resolution, eval users
     catalog.py     search, menus, diet and allergen rules, ETA
     cart.py        one-restaurant cart, quantity set/remove
+    groups.py      shared group carts, hashed invite codes, host-only placement, member-wide checks
     orders.py      preview, confirmation, placement, status simulator, cancellation
   genie/
     agent.py       turn loop: LLM <-> tools, step limit, event stream, usage counters
@@ -93,8 +95,11 @@ genie-web/          Next.js app: sign-in, chat with live tool trace, cart panel
 | `profiles` | one per user: address, city, coordinates, diet, allergens, budget | diet checked against the four allowed values; budget ≥ 0 |
 | `api_tokens` | bearer tokens | `token_hash` is the primary key; the raw token is never stored |
 | `carts`, `cart_items` | one cart per user | primary key (user, dish); quantity > 0 |
-| `confirmations` | single-use order confirmations | stores a fingerprint of the cart, the expiry, and the turn that issued it |
-| `orders`, `order_items` | placed orders; item name, price and allergens are copied at placement | copies survive catalogue changes |
+| `groups` | shared group carts | `code_hash` unique (SHA-256 of invite code); `host_user_id` FK to `users` |
+| `group_members` | group membership | primary key (`group_id`, `user_id`) |
+| `group_cart_items` | dishes in a group cart | primary key (`group_id`, `dish_id`); tracks `added_by_user_id` |
+| `confirmations` | single-use order confirmations | stores cart fingerprint, expiry, `turn_id`, and nullable `group_id` |
+| `orders`, `order_items` | placed orders; item name, price and allergens are copied at placement | nullable `group_id` and `placed_by_user_id` for group orders |
 | `chat_messages` | Genie history per user and conversation | every query filters by user |
 
 IDs from the dataset (`R001`, `D0001`) are kept exactly. Money is stored in whole rupees as integers.
@@ -114,6 +119,12 @@ refuses to continue.
 user's coordinates, or from the centre of their city when no coordinates are set.
 
 **Closed restaurants.** Hidden from search by default. Cannot take a cart item, a preview or a placement.
+
+**Group orders (11 MCP tools total; 8 exposed to Genie).**
+- MCP tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, `create_group`, `join_group`, `leave_group`.
+- `add_to_cart`, `view_cart`, `preview_order`, and `place_order` take an optional `group_id`. Without it, behaviour is personal-cart only.
+- **Member-wide diet and allergen guardrail:** `group_add_to_cart` checks the adding member's profile first, and `_group_blocked_items()` re-checks every line against **every current member's** profile during `group_view_cart`, `group_preview_order`, and `group_place_order`. Any violation returns `group_dish_blocked` (HTTP `409`) with `dish_id`, `name`, `reason`, and blocked `member_user_ids` (never emails or names).
+- **Authorisation:** non-members receive `not_found` (never `forbidden`). Only `host_user_id` may place (`group_place_order`) or cancel (`cancel_order`) a group order (`not_host`, HTTP `403`). Any member may track a group order (`track_order`). Confirmations store `group_id` so personal and group confirmations cannot cross over.
 
 **Confirmation.**
 1. `preview_order` checks everything and returns a `confirmation_id` that expires in 10 minutes. The confirmation stores a

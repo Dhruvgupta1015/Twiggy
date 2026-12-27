@@ -12,7 +12,10 @@ const MCP_TOOLS = [
   { name: "preview_order", tag: "GUARD", desc: "Checks rules and issues a single-use confirmation_id. Requires explicit flags above budget or ₹2,000." },
   { name: "place_order", tag: "ATOMIC", desc: "Consumes confirmation_id atomically inside BEGIN IMMEDIATE. Rejects stale, expired, or same-turn IDs." },
   { name: "track_order", tag: "READ", desc: "Returns simulated lifecycle status (PLACED → DELIVERED) and expected delivery timestamp." },
-  { name: "cancel_order", tag: "WRITE", desc: "Cancels an order only while status is PLACED or ACCEPTED; refuses once preparation begins." },
+  { name: "cancel_order", tag: "WRITE", desc: "Cancels an order only while status is PLACED or ACCEPTED; host-only for group orders." },
+  { name: "create_group", tag: "GROUP", desc: "Create a shared group cart with the caller as host; returns plaintext invite_code once." },
+  { name: "join_group", tag: "GROUP", desc: "Join a group cart using its invite_code (only SHA-256 hash is stored)." },
+  { name: "leave_group", tag: "GROUP", desc: "Leave a group cart; host cannot leave while other members remain." },
 ];
 
 export function McpHubView({ token, onNotify }: { token: string; onNotify: (msg: string, tone?: "ok" | "danger") => void }) {
@@ -131,7 +134,7 @@ export function McpHubView({ token, onNotify }: { token: string; onNotify: (msg:
 
       <div className="glass" style={{ borderRadius: 20, padding: "18px 20px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-          <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>8 Shared Typed Tools (MCP + Genie)</div>
+          <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>11 Typed MCP Tools (8 shared with Genie)</div>
           <span className="pill">
             <IconLock size={11} /> No user_id parameter
           </span>
