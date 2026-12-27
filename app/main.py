@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app import api
+from app import api, groups_routes
 from app.config import Settings, get_settings
 from app.db import connect
 from app.errors import ServiceError
@@ -73,6 +73,7 @@ def create_app(settings: Settings | None = None, provider_factory=None) -> FastA
         return {"status": "ok"}
 
     app.include_router(api.router)
+    app.include_router(groups_routes.router)
     app.include_router(genie_routes.router)
     # Serve the MCP endpoint at exactly /mcp (no redirect), using the SDK's own route.
     app.router.routes.append(mcp_app.routes[0])

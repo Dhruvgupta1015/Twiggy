@@ -23,6 +23,7 @@ import {
   IconShieldAlert,
   IconStar,
   IconTrash,
+  IconUsers,
 } from "./Icons";
 
 const CUISINE_GRADIENTS: Record<string, string> = {
@@ -40,12 +41,23 @@ type Props = {
   token: string;
   profile: Profile;
   cart: Cart | null;
+  activeGroupId?: string | null;
   onCartChange: (cart: Cart) => void;
+  onGroupChanged?: () => void;
   onNotify: (msg: string, tone?: "ok" | "danger") => void;
   onAuthFailure: (err: unknown) => boolean;
 };
 
-export function ExploreView({ token, profile, cart, onCartChange, onNotify, onAuthFailure }: Props) {
+export function ExploreView({
+  token,
+  profile,
+  cart,
+  activeGroupId,
+  onCartChange,
+  onGroupChanged,
+  onNotify,
+  onAuthFailure,
+}: Props) {
   const [cuisine, setCuisine] = useState<string>("");
   const [vegOnly, setVegOnly] = useState(false);
   const [maxPrice, setMaxPrice] = useState<string>("");
@@ -62,6 +74,7 @@ export function ExploreView({ token, profile, cart, onCartChange, onNotify, onAu
   const [menu, setMenu] = useState<MenuResponse | null>(null);
   const [menuLoading, setMenuLoading] = useState(false);
   const [busyDish, setBusyDish] = useState<string | null>(null);
+  const [busyGroupDish, setBusyGroupDish] = useState<string | null>(null);
 
   const [replacePrompt, setReplacePrompt] = useState<{ dish: DishSummary; currentRestaurantName: string } | null>(null);
 
@@ -144,6 +157,26 @@ export function ExploreView({ token, profile, cart, onCartChange, onNotify, onAu
       }
     } finally {
       setBusyDish(null);
+    }
+  }
+
+  async function addDishToGroup(dish: DishSummary) {
+    if (!activeGroupId) return;
+    setBusyGroupDish(dish.id);
+    try {
+      await api(`/api/groups/${encodeURIComponent(activeGroupId)}/items`, {
+        method: "POST",
+        token,
+        body: JSON.stringify({ dish_id: dish.id, quantity: 1, replace_restaurant: false }),
+      });
+      onGroupChanged?.();
+      onNotify(`Added ${dish.name} to group cart`, "ok");
+    } catch (err) {
+      if (!onAuthFailure(err)) {
+        onNotify(err instanceof ApiError ? err.message : "Could not add dish to group.", "danger");
+      }
+    } finally {
+      setBusyGroupDish(null);
     }
   }
 
@@ -269,39 +302,53 @@ export function ExploreView({ token, profile, cart, onCartChange, onNotify, onAu
                         {dish.allergens.length > 0 ? `Contains: ${dish.allergens.join(", ")}` : "No listed allergens"}
                       </div>
 
-                      {qty === 0 ? (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={!menu.restaurant.is_open || busyDish === dish.id}
-                          onClick={() => setDishQty(dish, 1)}
-                        >
-                          {busyDish === dish.id ? <span className="spinner" /> : <IconPlus size={14} />}
-                          Add
-                        </button>
-                      ) : (
-                        <div className="qty-stepper">
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                        {activeGroupId && (
                           <button
                             type="button"
-                            className="qty-btn"
-                            disabled={busyDish === dish.id}
-                            onClick={() => setDishQty(dish, qty - 1)}
-                            aria-label="Remove one"
+                            className="btn btn-ghost btn-sm"
+                            disabled={!menu.restaurant.is_open || busyGroupDish === dish.id}
+                            onClick={() => addDishToGroup(dish)}
+                            title="Add this dish to your active group cart"
                           >
-                            {qty === 1 ? <IconTrash size={13} /> : <IconMinus size={13} />}
+                            {busyGroupDish === dish.id ? <span className="spinner" /> : <IconUsers size={13} />}
+                            Add to group
                           </button>
-                          <span className="qty-val">{qty}</span>
+                        )}
+                        {qty === 0 ? (
                           <button
                             type="button"
-                            className="qty-btn"
-                            disabled={busyDish === dish.id || qty >= 20}
-                            onClick={() => setDishQty(dish, qty + 1)}
-                            aria-label="Add one"
+                            className="btn btn-primary btn-sm"
+                            disabled={!menu.restaurant.is_open || busyDish === dish.id}
+                            onClick={() => setDishQty(dish, 1)}
                           >
-                            <IconPlus size={13} />
+                            {busyDish === dish.id ? <span className="spinner" /> : <IconPlus size={14} />}
+                            Add
                           </button>
-                        </div>
-                      )}
+                        ) : (
+                          <div className="qty-stepper">
+                            <button
+                              type="button"
+                              className="qty-btn"
+                              disabled={busyDish === dish.id}
+                              onClick={() => setDishQty(dish, qty - 1)}
+                              aria-label="Remove one"
+                            >
+                              {qty === 1 ? <IconTrash size={13} /> : <IconMinus size={13} />}
+                            </button>
+                            <span className="qty-val">{qty}</span>
+                            <button
+                              type="button"
+                              className="qty-btn"
+                              disabled={busyDish === dish.id || qty >= 20}
+                              onClick={() => setDishQty(dish, qty + 1)}
+                              aria-label="Add one"
+                            >
+                              <IconPlus size={13} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
