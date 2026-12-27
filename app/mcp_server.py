@@ -21,7 +21,10 @@ from app.config import Settings
 from app.db import connect
 from app.mcp_schemas import (
     CartOutput,
+    CreateGroupOutput,
     GetMenuOutput,
+    JoinGroupOutput,
+    LeaveGroupOutput,
     OrderOutput,
     PreviewOrderOutput,
     SearchRestaurantsOutput,
@@ -69,7 +72,9 @@ def build_mcp_server(settings: Settings) -> MCPServer:
         instructions=(
             "Twiggy food ordering. Use search_restaurants and get_menu to find food, add_to_cart to "
             "build a cart, preview_order to get a confirmation_id, and place_order only after the user "
-            "confirms the preview. Results honour the user's diet and allergens."
+            "confirms the preview. Results honour the user's diet and allergens. Use create_group, "
+            "join_group, and leave_group for shared group carts, passing optional group_id to cart "
+            "and order tools (only the host may place or cancel a group order)."
         ),
     )
 
@@ -112,32 +117,40 @@ def build_mcp_server(settings: Settings) -> MCPServer:
         dish_id: Annotated[str, Field(pattern=r"^D\d{4}$", description="Dish id, for example D0001.")],
         quantity: Annotated[int, Field(ge=0, le=20, description="Set the quantity. 0 removes the dish.")],
         replace_restaurant: Annotated[bool, Field(description="Clear the cart if it holds another restaurant.")] = False,
+        group_id: Annotated[str | None, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Optional group id for a shared group cart.")] = None,
     ) -> CartOutput:
         return invoke(ctx, "add_to_cart", {
             "dish_id": dish_id, "quantity": quantity, "replace_restaurant": replace_restaurant,
+            "group_id": group_id,
         })
 
     @mcp.tool(name="view_cart", description=_description("view_cart"))
-    def view_cart(ctx: Context) -> CartOutput:
-        return invoke(ctx, "view_cart", {})
+    def view_cart(
+        ctx: Context,
+        group_id: Annotated[str | None, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Optional group id for a shared group cart.")] = None,
+    ) -> CartOutput:
+        return invoke(ctx, "view_cart", {"group_id": group_id})
 
     @mcp.tool(name="preview_order", description=_description("preview_order"))
     def preview_order(
         ctx: Context,
         acknowledge_over_budget: Annotated[bool, Field(description="Only after the user agrees to go over budget.")] = False,
         confirm_high_value: Annotated[bool, Field(description="Only after the user agrees to a high-value order.")] = False,
+        group_id: Annotated[str | None, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Optional group id for a shared group cart.")] = None,
     ) -> PreviewOrderOutput:
         return invoke(ctx, "preview_order", {
             "acknowledge_over_budget": acknowledge_over_budget,
             "confirm_high_value": confirm_high_value,
+            "group_id": group_id,
         })
 
     @mcp.tool(name="place_order", description=_description("place_order"))
     def place_order(
         ctx: Context,
         confirmation_id: Annotated[str, Field(min_length=8, max_length=64, description="From preview_order.")],
+        group_id: Annotated[str | None, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Optional group id for a shared group cart.")] = None,
     ) -> OrderOutput:
-        return invoke(ctx, "place_order", {"confirmation_id": confirmation_id})
+        return invoke(ctx, "place_order", {"confirmation_id": confirmation_id, "group_id": group_id})
 
     @mcp.tool(name="track_order", description=_description("track_order"))
     def track_order(
@@ -152,6 +165,24 @@ def build_mcp_server(settings: Settings) -> MCPServer:
         order_id: Annotated[str, Field(min_length=8, max_length=64, description="Order id.")],
     ) -> OrderOutput:
         return invoke(ctx, "cancel_order", {"order_id": order_id})
+
+    @mcp.tool(name="create_group", description=_description("create_group"))
+    def create_group(ctx: Context) -> CreateGroupOutput:
+        return invoke(ctx, "create_group", {})
+
+    @mcp.tool(name="join_group", description=_description("join_group"))
+    def join_group(
+        ctx: Context,
+        invite_code: Annotated[str, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Invite code from create_group.")],
+    ) -> JoinGroupOutput:
+        return invoke(ctx, "join_group", {"invite_code": invite_code})
+
+    @mcp.tool(name="leave_group", description=_description("leave_group"))
+    def leave_group(
+        ctx: Context,
+        group_id: Annotated[str, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Group id to leave.")],
+    ) -> LeaveGroupOutput:
+        return invoke(ctx, "leave_group", {"group_id": group_id})
 
     return mcp
 

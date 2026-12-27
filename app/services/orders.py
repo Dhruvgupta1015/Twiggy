@@ -221,9 +221,22 @@ def place_order(
 
 
 def _load_order(conn: sqlite3.Connection, user_id: str, order_id: str) -> sqlite3.Row:
-    row = conn.execute("SELECT * FROM orders WHERE id = ? AND user_id = ?", (order_id, user_id)).fetchone()
+    row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
     if row is None:
         raise ServiceError("order_not_found", "order not found")
+    if row["group_id"] is None:
+        if row["user_id"] != user_id:
+            raise ServiceError("order_not_found", "order not found")
+        return row
+    # Group order: visible to the host/owner and any current group member; others get not_found.
+    if row["user_id"] == user_id:
+        return row
+    member = conn.execute(
+        "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?",
+        (row["group_id"], user_id),
+    ).fetchone()
+    if member is None:
+        raise ServiceError("not_found", "order not found")
     return row
 
 
@@ -251,7 +264,7 @@ def order_view(conn: sqlite3.Connection, user_id: str, order_id: str, now: datet
     restaurant = get_restaurant(conn, order["restaurant_id"])
     placed = datetime.fromisoformat(order["placed_at"])
     expected = placed + timedelta(minutes=order["eta_minutes"] / sim_speed)
-    return {
+    view: dict[str, Any] = {
         "order_id": order["id"],
         "status": order_status(order, items, now, sim_speed),
         "restaurant": {"id": restaurant["id"], "name": restaurant["name"]},
@@ -271,6 +284,10 @@ def order_view(conn: sqlite3.Connection, user_id: str, order_id: str, now: datet
         "expected_delivery_at": expected.isoformat(),
         "cancelled_at": order["cancelled_at"],
     }
+    if order["group_id"] is not None:
+        view["group_id"] = order["group_id"]
+        view["placed_by_user_id"] = order["placed_by_user_id"]
+    return view
 
 
 def track_order(conn: sqlite3.Connection, user_id: str, order_id: str, now: datetime, sim_speed: float) -> dict[str, Any]:
@@ -280,6 +297,8 @@ def track_order(conn: sqlite3.Connection, user_id: str, order_id: str, now: date
 def cancel_order(conn: sqlite3.Connection, user_id: str, order_id: str, now: datetime, sim_speed: float) -> dict[str, Any]:
     with transaction(conn):
         order = _load_order(conn, user_id, order_id)
+        if order["group_id"] is not None and order["placed_by_user_id"] != user_id:
+            raise ServiceError("not_host", "only the group host who placed this order can cancel it")
         items = conn.execute("SELECT * FROM order_items WHERE order_id = ?", (order_id,)).fetchall()
         status = order_status(order, items, now, sim_speed)
         if status == "CANCELLED":

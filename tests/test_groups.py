@@ -341,3 +341,137 @@ def test_old_schema_migrates_idempotently_without_losing_rows(tmp_path: Path):
         assert order["group_id"] is None and order["placed_by_user_id"] is None
     finally:
         conn.close()
+
+
+def _find_dish_sql(conn, where_clause: str) -> str:
+    row = conn.execute(
+        f"""
+        SELECT d.id
+        FROM dishes d
+        JOIN restaurants r ON r.id = d.restaurant_id
+        WHERE r.is_open = 1 AND ({where_clause})
+        LIMIT 1
+        """
+    ).fetchone()
+    assert row is not None, f"no dish matched: {where_clause}"
+    return row["id"]
+
+
+def test_group_preview_and_place_refuse_nonveg_dish_when_host_is_veg(db_conn):
+    host = _make_user(db_conn, diet="veg", budget=5000)
+    member = _make_user(db_conn, diet="nonveg", budget=5000)
+    host_email = auth.get_profile(db_conn, host)["email"]
+    nonveg_dish = _find_dish_sql(db_conn, "d.veg_type = 'nonveg'")
+
+    grp = groups.create_group(db_conn, host, NOW)
+    gid = grp["group_id"]
+    groups.join_group(db_conn, member, grp["invite_code"], NOW)
+
+    # First obtain a valid confirmation on a veg dish, then replace/add a nonveg dish?
+    # Simpler: preview fails with group_dish_blocked; also verify place refuses via stale/new state.
+    groups.group_add_to_cart(db_conn, member, gid, SPEED, dish_id=nonveg_dish, quantity=1, now=NOW)
+
+    view = groups.group_view_cart(db_conn, host, gid, SPEED)
+    assert len(view["blocked_items"]) == 1
+    item = view["blocked_items"][0]
+    assert item["dish_id"] == nonveg_dish
+    assert item["reason"] == "diet"
+    assert host in item["member_user_ids"]
+    assert member not in item["member_user_ids"]
+    assert host_email not in str(item)
+
+    with pytest.raises(ServiceError) as exc:
+        groups.group_preview_order(
+            db_conn, host, gid, SPEED, high_value_threshold=2000, ttl_seconds=600, now=NOW
+        )
+    assert exc.value.code == "group_dish_blocked"
+    assert exc.value.http_status == 409
+    assert exc.value.details["blocked_items"][0]["member_user_ids"] == [host]
+    assert host_email not in str(exc.value.to_dict())
+
+    # Insert a valid unused confirmation directly bound to the current group cart to prove place_order also re-checks.
+    from app.services.orders import _fingerprint
+    lines = groups._group_cart_lines(db_conn, gid)
+    db_conn.execute(
+        """
+        INSERT INTO confirmations (id, user_id, cart_fingerprint, subtotal, eta_minutes,
+                                   restaurant_id, created_at, expires_at, turn_id, group_id)
+        VALUES ('conf-nonveg-check', ?, ?, 200, 20, ?, ?, ?, NULL, ?)
+        """,
+        (host, _fingerprint(lines), lines[0]["restaurant_id"], NOW.isoformat(),
+         datetime(2026, 12, 27, 13, 0, tzinfo=timezone.utc).isoformat(), gid),
+    )
+    with pytest.raises(ServiceError) as exc_place:
+        groups.group_place_order(
+            db_conn, host, gid, SPEED, 1.0, confirmation_id="conf-nonveg-check", now=NOW
+        )
+    assert exc_place.value.code == "group_dish_blocked"
+    assert exc_place.value.http_status == 409
+
+
+def test_group_preview_and_place_refuse_allergen_dish_for_member(db_conn):
+    host = _make_user(db_conn, diet="nonveg", allergens=[], budget=5000)
+    member = _make_user(db_conn, diet="nonveg", allergens=["peanut"], budget=5000)
+    member_email = auth.get_profile(db_conn, member)["email"]
+    peanut_dish = _find_dish_sql(db_conn, "d.allergens LIKE '%peanut%'")
+
+    grp = groups.create_group(db_conn, host, NOW)
+    gid = grp["group_id"]
+    groups.join_group(db_conn, member, grp["invite_code"], NOW)
+
+    # Host can add the peanut dish individually, then member-wide check blocks preview/place.
+    groups.group_add_to_cart(db_conn, host, gid, SPEED, dish_id=peanut_dish, quantity=1, now=NOW)
+
+    with pytest.raises(ServiceError) as exc:
+        groups.group_preview_order(
+            db_conn, host, gid, SPEED, high_value_threshold=2000, ttl_seconds=600, now=NOW
+        )
+    assert exc.value.code == "group_dish_blocked"
+    assert exc.value.http_status == 409
+    blocked = exc.value.details["blocked_items"][0]
+    assert blocked["dish_id"] == peanut_dish
+    assert "allergen" in blocked["reason"]
+    assert blocked["member_user_ids"] == [member]
+    assert member_email not in str(exc.value.to_dict())
+
+    # Verify group_place_order also refuses the peanut dish.
+    from app.services.orders import _fingerprint
+    lines = groups._group_cart_lines(db_conn, gid)
+    db_conn.execute(
+        """
+        INSERT INTO confirmations (id, user_id, cart_fingerprint, subtotal, eta_minutes,
+                                   restaurant_id, created_at, expires_at, turn_id, group_id)
+        VALUES ('conf-peanut-check', ?, ?, 200, 20, ?, ?, ?, NULL, ?)
+        """,
+        (host, _fingerprint(lines), lines[0]["restaurant_id"], NOW.isoformat(),
+         datetime(2026, 12, 27, 13, 0, tzinfo=timezone.utc).isoformat(), gid),
+    )
+    with pytest.raises(ServiceError) as exc_place:
+        groups.group_place_order(
+            db_conn, host, gid, SPEED, 1.0, confirmation_id="conf-peanut-check", now=NOW
+        )
+    assert exc_place.value.code == "group_dish_blocked"
+    assert exc_place.value.http_status == 409
+
+
+def test_group_dish_allowed_for_all_members_previews_and_places(db_conn):
+    host = _make_user(db_conn, diet="veg", allergens=[], budget=5000)
+    member = _make_user(db_conn, diet="nonveg", allergens=["peanut"], budget=5000)
+    safe_dish = _find_dish_sql(db_conn, "d.veg_type = 'veg' AND d.allergens NOT LIKE '%peanut%'")
+
+    grp = groups.create_group(db_conn, host, NOW)
+    gid = grp["group_id"]
+    groups.join_group(db_conn, member, grp["invite_code"], NOW)
+
+    view = groups.group_add_to_cart(db_conn, member, gid, SPEED, dish_id=safe_dish, quantity=1, now=NOW)
+    assert view["blocked_items"] == []
+
+    preview = groups.group_preview_order(
+        db_conn, host, gid, SPEED, high_value_threshold=2000, ttl_seconds=600, now=NOW
+    )
+    assert preview["status"] == "ready"
+    placed = groups.group_place_order(
+        db_conn, host, gid, SPEED, 1.0, confirmation_id=preview["confirmation_id"], now=NOW
+    )
+    assert placed["status"] == "PLACED"
+    assert placed["group_id"] == gid

@@ -95,6 +95,37 @@ def _group_summary(group: sqlite3.Row, members: list[str]) -> dict[str, Any]:
     }
 
 
+def _group_blocked_items(
+    conn: sqlite3.Connection, group_id: str, lines: list[sqlite3.Row]
+) -> list[dict[str, Any]]:
+    """Return every cart line blocked by any current member's diet or allergen profile.
+
+    Details carry member `user_id` values only (never emails or names).
+    """
+    member_ids = _group_members(conn, group_id)
+    member_rules = [(uid, rules_for(get_profile(conn, uid))) for uid in member_ids]
+    blocked: list[dict[str, Any]] = []
+    for line in lines:
+        blocked_uids: list[str] = []
+        reasons: list[str] = []
+        for uid, rules in member_rules:
+            reason = dish_block_reason(line, rules)
+            if reason:
+                blocked_uids.append(uid)
+                if reason not in reasons:
+                    reasons.append(reason)
+        if blocked_uids:
+            blocked.append(
+                {
+                    "dish_id": line["dish_id"],
+                    "name": line["name"],
+                    "reason": ", ".join(reasons),
+                    "member_user_ids": blocked_uids,
+                }
+            )
+    return blocked
+
+
 def _checked_group_cart(
     conn: sqlite3.Connection, group: sqlite3.Row, speed_kmph: float
 ) -> tuple[list[sqlite3.Row], sqlite3.Row, dict[str, Any], int, int]:
@@ -104,6 +135,13 @@ def _checked_group_cart(
     restaurant = get_restaurant(conn, lines[0]["restaurant_id"])
     if not restaurant["is_open"]:
         raise ServiceError("restaurant_closed", f"{restaurant['name']} is closed and cannot take orders")
+    blocked = _group_blocked_items(conn, group["id"], lines)
+    if blocked:
+        raise ServiceError(
+            "group_dish_blocked",
+            "remove dishes blocked by a member's diet or allergen profile before ordering",
+            blocked_items=blocked,
+        )
     host_profile = get_profile(conn, group["host_user_id"])
     origin = user_origin(conn, host_profile)
     travel = 0
@@ -216,6 +254,7 @@ def group_view_cart(
         "over_budget": subtotal > budget,
         "restaurant": None,
         "eta_minutes": None,
+        "blocked_items": _group_blocked_items(conn, group_id, lines),
     }
     if lines:
         restaurant = get_restaurant(conn, lines[0]["restaurant_id"])
