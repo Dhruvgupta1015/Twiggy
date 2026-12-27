@@ -27,16 +27,16 @@ For the demo, use Quick demo on the web app to create a fresh user.
 | Accounts, profile, eval token (M1) | Built | 18 auth and security tests (incl. a concurrent-signup race); live server check |
 | Catalogue search, menus, ETA (M2) | Built | catalogue tests; ETA checked against the haversine formula |
 | Cart and order lifecycle with simulator (M2) | Built | 21 cart and order tests, including concurrency |
-| MCP server, 11 typed tools (M3) | Built; 8 personal tools live-verified before PR #6; 3 group tools tested locally, not yet live-verified on Render | local Streamable HTTP tests cover all 11 tools + formal `outputSchema`; live Render check verified 8 tools before group merge (`search_restaurants` `is_error=False`, no-token `401`); Inspector CLI timed out |
+| MCP server, 11 typed tools (M3) | Built & live-verified (11/11) | local Streamable HTTP tests + live Render check via official MCP Python client (`tools=11`, formal `outputSchema` with `ok`/`data`/`error`, optional `group_id` on 4 tools, `create_group` `ok=True`, `search_restaurants` `is_error=False`, no-token `401`); Inspector CLI timed out |
 | Genie agent (M4) | Built & live-verified | 13+ scripted-model tests + live Gemini SSE test (`gemini-3.5-flash-lite`, `POST /api/genie/chat` 200, multi-step tool calls) |
 | Guardrails in code (M5) | Built & verified | enforced in tools; 0 constraint violations across 40 live eval intents; member-wide checks on group orders |
 | Evaluation script (M6) | Built & complete (40/40) | **39/40 passed (`0.975`), 0 violations, 0 errors** with `EVAL_DELAY_SECONDS=20` + retries; see `evals/REPORT.md` |
 | Streaming tool trace (G1) | Built | SSE route tested; browser smoke test |
 | Web app (Next.js) | Built | typecheck, production build, SSR check (`/` and `/chat` 200); live Chrome smoke test |
-| Group orders (MCP) | Built | schema migration, invite codes hashed with SHA-256, host-only placement/cancel, member-wide diet/allergen checks |
+| Group orders (MCP + REST + web UI) | Built & live-verified | schema migration, SHA-256 invite codes, host-only placement/cancel, member-wide diet/allergen checks; live Render REST + two-window Vercel Chrome flow passed (15/15) |
 | Preference memory (G2), live tracking push (G3) | Not built | out of scope for the four-day plan |
 
-Test suite: `101 passed` (backend, including group orders, MCP schemas, and pacing/retry tests), `ruff check app tests evals --select F,E9` clean (`All checks passed!`). Frontend: `tsc --noEmit` and `next build` (Turbopack) both succeed.
+Test suite: `103 passed` (backend, including group orders, REST routes, MCP schemas, and pacing/retry tests), `ruff check app tests evals --select F,E9` clean (`All checks passed!`). Frontend: `tsc --noEmit` and `next build` (Turbopack) both succeed.
 
 ## Features
 
