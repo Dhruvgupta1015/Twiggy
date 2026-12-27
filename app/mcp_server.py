@@ -19,6 +19,13 @@ from starlette.applications import Starlette
 
 from app.config import Settings
 from app.db import connect
+from app.mcp_schemas import (
+    CartOutput,
+    GetMenuOutput,
+    OrderOutput,
+    PreviewOrderOutput,
+    SearchRestaurantsOutput,
+)
 from app.services.auth import user_id_for_token
 from app.tools import TOOLS_BY_NAME, ToolContext, call_tool
 
@@ -79,7 +86,7 @@ def build_mcp_server(settings: Settings) -> MCPServer:
         max_distance_km: Annotated[float | None, Field(ge=0, le=200, description="Max distance in km.")] = None,
         include_closed: Annotated[bool, Field(description="Include closed restaurants.")] = False,
         limit: Annotated[int, Field(ge=1, le=25, description="Max results.")] = 10,
-    ) -> dict[str, Any]:
+    ) -> SearchRestaurantsOutput:
         return invoke(ctx, "search_restaurants", {
             "city": city, "cuisine": cuisine, "veg_only": veg_only, "max_dish_price": max_dish_price,
             "min_spice": min_spice, "min_rating": min_rating, "max_eta_minutes": max_eta_minutes,
@@ -93,7 +100,7 @@ def build_mcp_server(settings: Settings) -> MCPServer:
         max_price: Annotated[int | None, Field(ge=0, le=100000, description="Max dish price in rupees.")] = None,
         min_spice: Annotated[int | None, Field(ge=0, le=5, description="Min spice level.")] = None,
         max_eta_minutes: Annotated[int | None, Field(ge=1, le=600, description="Max ETA in minutes.")] = None,
-    ) -> dict[str, Any]:
+    ) -> GetMenuOutput:
         return invoke(ctx, "get_menu", {
             "restaurant_id": restaurant_id, "max_price": max_price,
             "min_spice": min_spice, "max_eta_minutes": max_eta_minutes,
@@ -105,13 +112,13 @@ def build_mcp_server(settings: Settings) -> MCPServer:
         dish_id: Annotated[str, Field(pattern=r"^D\d{4}$", description="Dish id, for example D0001.")],
         quantity: Annotated[int, Field(ge=0, le=20, description="Set the quantity. 0 removes the dish.")],
         replace_restaurant: Annotated[bool, Field(description="Clear the cart if it holds another restaurant.")] = False,
-    ) -> dict[str, Any]:
+    ) -> CartOutput:
         return invoke(ctx, "add_to_cart", {
             "dish_id": dish_id, "quantity": quantity, "replace_restaurant": replace_restaurant,
         })
 
     @mcp.tool(name="view_cart", description=_description("view_cart"))
-    def view_cart(ctx: Context) -> dict[str, Any]:
+    def view_cart(ctx: Context) -> CartOutput:
         return invoke(ctx, "view_cart", {})
 
     @mcp.tool(name="preview_order", description=_description("preview_order"))
@@ -119,7 +126,7 @@ def build_mcp_server(settings: Settings) -> MCPServer:
         ctx: Context,
         acknowledge_over_budget: Annotated[bool, Field(description="Only after the user agrees to go over budget.")] = False,
         confirm_high_value: Annotated[bool, Field(description="Only after the user agrees to a high-value order.")] = False,
-    ) -> dict[str, Any]:
+    ) -> PreviewOrderOutput:
         return invoke(ctx, "preview_order", {
             "acknowledge_over_budget": acknowledge_over_budget,
             "confirm_high_value": confirm_high_value,
@@ -129,21 +136,21 @@ def build_mcp_server(settings: Settings) -> MCPServer:
     def place_order(
         ctx: Context,
         confirmation_id: Annotated[str, Field(min_length=8, max_length=64, description="From preview_order.")],
-    ) -> dict[str, Any]:
+    ) -> OrderOutput:
         return invoke(ctx, "place_order", {"confirmation_id": confirmation_id})
 
     @mcp.tool(name="track_order", description=_description("track_order"))
     def track_order(
         ctx: Context,
         order_id: Annotated[str, Field(min_length=8, max_length=64, description="Order id.")],
-    ) -> dict[str, Any]:
+    ) -> OrderOutput:
         return invoke(ctx, "track_order", {"order_id": order_id})
 
     @mcp.tool(name="cancel_order", description=_description("cancel_order"))
     def cancel_order(
         ctx: Context,
         order_id: Annotated[str, Field(min_length=8, max_length=64, description="Order id.")],
-    ) -> dict[str, Any]:
+    ) -> OrderOutput:
         return invoke(ctx, "cancel_order", {"order_id": order_id})
 
     return mcp

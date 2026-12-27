@@ -119,6 +119,32 @@ def test_mcp_lists_exactly_the_eight_tools_with_typed_schemas(server):
     assert "user_id" not in str(tools["place_order"].input_schema)
 
 
+def test_mcp_tools_expose_formal_output_schemas(server):
+    token = _eval_token(server)
+
+    async def scenario():
+        http = await _session(server, token)
+        async with streamable_http_client(f"{server}/mcp", http_client=http) as (read, write, *_):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                listed = await session.list_tools()
+                return {t.name: t for t in listed.tools}
+
+    tools = _run(scenario())
+    assert set(tools) == EXPECTED_TOOLS
+    for name, tool in tools.items():
+        schema = tool.output_schema
+        assert isinstance(schema, dict) and schema, f"{name} missing outputSchema"
+        assert schema.get("type") == "object", f"{name} outputSchema not object"
+        props = schema.get("properties", {})
+        assert {"ok", "data", "error"} <= set(props), f"{name} missing envelope keys"
+    # Ensure restaurant description never appears in restaurant output schemas.
+    for name in ("search_restaurants", "get_menu"):
+        defs = tools[name].output_schema.get("$defs", {})
+        assert "description" not in defs.get("RestaurantPublic", {}).get("properties", {})
+        assert "description" not in defs.get("RestaurantSearchEntry", {}).get("properties", {})
+
+
 def test_full_order_flow_over_mcp(server):
     token = _eval_token(server, diet="veg", allergens=["peanut"], city="Pune", budget=5000)
 
