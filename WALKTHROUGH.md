@@ -17,7 +17,7 @@ This document prepares you for the Round 2 AI walkthrough. It maps the 20 most i
 | 9 | `app/services/catalog.py` | Haversine distance, ETA calculation, diet/allergen filtering, restaurant search, menu retrieval, and stripping `description` (injection defense). |
 | 10 | `app/services/cart.py` | Per-user cart with one-restaurant rule, set/remove semantics (`quantity=0`), allergen/diet refusal, and blocked-item detection. |
 | 11 | `app/services/orders.py` | `preview_order` (budget + high-value locks, fingerprinted single-use confirmation ID), atomic `place_order`, deterministic simulator, and cancellation rules. |
-| 12 | `app/tools.py` | The single shared layer of 8 typed tools (`call_tool()`) used identically by both the MCP server and Genie; never accepts `user_id` from callers. |
+| 12 | `app/tools.py` | The single shared layer of 11 typed tools (`call_tool()`); MCP exposes all 11 and Genie exposes the 8 personal tools; never accepts `user_id` from callers. |
 | 13 | `app/mcp_server.py` | Remote streamable HTTP MCP server mounted at exact `/mcp` with DNS-rebinding disabled for Render hostnames and per-request bearer lookup via `ctx.headers`. |
 | 14 | `app/api.py` | HTTP REST routes for auth, profile, `/api/eval/token`, cities, restaurants, menus, cart, preview/place/list/track/cancel orders. |
 | 15 | `app/genie/llm.py` | Provider interface + `GeminiProvider` (`google-genai==3.12.0`) with Pydantic schema cleaning, `thought_signature` round-tripping, and error masking. |
@@ -73,3 +73,12 @@ Gemini thinking models in `google-genai==3.12.0` attach opaque `thought_signatur
 
 **15. What happens when `GEMINI_API_KEY` is missing or invalid, and how do you avoid leaking the key?**
 Without `GEMINI_API_KEY`, `POST /api/genie/chat` cleanly returns `503 llm_not_configured`, `evals/run_evals.py` exits without writing fake metrics, and the frontend offers a one-click jump to **Explore** so every commerce feature still works. All Gemini SDK exceptions are caught and mapped to a generic `LLMUnavailable` error so error text can never echo the API key.
+
+**16. How does a group cart stop a vegetarian member from getting a non-veg dish?**
+`group_add_to_cart()` in `app/services/groups.py` checks the caller's profile first, and `_group_blocked_items()` (called by `group_view_cart()`, `_checked_group_cart()`, `group_preview_order()`, and `group_place_order()`) checks **every line against every current member's profile** using `rules_for()` and `dish_block_reason()`. If any member is blocked, ordering is refused with `group_dish_blocked` (HTTP `409`), listing `dish_id`, `name`, `reason`, and blocked `member_user_ids` (never emails or names).
+
+**17. Why does a non-member get `not_found` instead of `forbidden`?**
+Returning `forbidden` would confirm that a given `group_id` or group `order_id` exists, letting attackers probe valid IDs. Both `_require_member()` in `app/services/groups.py` and `_load_order()` in `app/services/orders.py` return `not_found` identically for non-members and missing IDs.
+
+**18. Why can only the host place (or cancel) a group order?**
+With no split payments in v1, restricting `group_place_order()` and group-order `cancel_order()` to the host (`not_host`, HTTP `403` in `app/errors.py`) gives one clear decision point and keeps budget enforcement unambiguous against the host's `default_budget`.

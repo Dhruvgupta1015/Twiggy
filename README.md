@@ -1,8 +1,7 @@
 # Twiggy Genie
 
 Twiggy is a food delivery app with three ways to order: a REST API, an MCP server (verified with the official MCP Python client over Streamable HTTP; Claude Desktop, Cursor and MCP Inspector configuration is documented but not yet verified end to end), and Genie, Twiggy's own chat agent in the web app.
-All three share one set of eight tools, so the rules for diet, allergens, budget and confirmation are
-enforced in one place.
+The MCP server exposes 11 typed tools (including 3 group-order tools); Genie uses the 8 personal-cart tools, so diet, allergens, budget and confirmation rules are enforced in one place.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs, and [WALKTHROUGH.md](WALKTHROUGH.md) for the file map and likely walkthrough questions.
 
@@ -22,15 +21,31 @@ The free Render instance sleeps when idle; the first request may take 30-60 seco
 | Accounts, profile, eval token (M1) | Built | 18 auth and security tests (incl. a concurrent-signup race); live server check |
 | Catalogue search, menus, ETA (M2) | Built | catalogue tests; ETA checked against the haversine formula |
 | Cart and order lifecycle with simulator (M2) | Built | 21 cart and order tests, including concurrency |
-| MCP server, 8 typed tools (M3) | Built & live-verified | 4 local tests + live Render check via official MCP Python client (`tools=8`, `search_restaurants` `is_error=False`, no-token `401`); Inspector CLI timed out |
-| Genie agent (M4) | Built & live-verified | 13 scripted-model tests + live Gemini SSE test (`gemini-3.5-flash-lite`, `POST /api/genie/chat` 200, multi-step tool calls) |
-| Guardrails in code (M5) | Built & verified | enforced in tools; 0 constraint violations across 40 live eval intents |
+| MCP server, 11 typed tools (M3) | Built & live-verified (8 personal verified live; 3 group tools added in PR #6) | local Streamable HTTP tests cover all 11 tools + formal `outputSchema`; live Render check verified 8 tools before group merge (`search_restaurants` `is_error=False`, no-token `401`); Inspector CLI timed out |
+| Genie agent (M4) | Built & live-verified | 13+ scripted-model tests + live Gemini SSE test (`gemini-3.5-flash-lite`, `POST /api/genie/chat` 200, multi-step tool calls) |
+| Guardrails in code (M5) | Built & verified | enforced in tools; 0 constraint violations across 40 live eval intents; member-wide checks on group orders |
 | Evaluation script (M6) | Built & complete (40/40) | **39/40 passed (`0.975`), 0 violations, 0 errors** with `EVAL_DELAY_SECONDS=20` + retries; see `evals/REPORT.md` |
 | Streaming tool trace (G1) | Built | SSE route tested; browser smoke test |
-| Web app (Next.js) | Built | typecheck, production build, SSR check (`/` and `/chat` 200); interactive Chrome QA pending remote debugging |
-| Preference memory (G2), live tracking push (G3), voice, bonus | Not built | out of scope for the four-day plan |
+| Web app (Next.js) | Built | typecheck, production build, SSR check (`/` and `/chat` 200); live Chrome smoke test |
+| Group orders (MCP) | Built | schema migration, invite codes hashed with SHA-256, host-only placement/cancel, member-wide diet/allergen checks |
+| Preference memory (G2), live tracking push (G3) | Not built | out of scope for the four-day plan |
 
-Test suite: `86 passed` (backend, including 4 pacing/retry tests), `ruff check app tests evals --select F,E9` clean (`All checks passed!`). Frontend: `tsc --noEmit` and `next build` (Turbopack) both succeed.
+Test suite: `101 passed` (backend, including group orders, MCP schemas, and pacing/retry tests), `ruff check app tests evals --select F,E9` clean (`All checks passed!`). Frontend: `tsc --noEmit` and `next build` (Turbopack) both succeed.
+
+## Features
+
+- **Voice input:** optional mic button inside the Genie composer using the browser Web Speech API (`en-IN`, appends final transcript without auto-sending, hidden when unsupported).
+- **Weather suggestion strip:** keyless Open-Meteo fetch for the selected city's approximate centre (mean of dataset restaurant coordinates) with a 5s timeout, 30-minute cache, and silent hide on error; chips fill the composer only.
+- **Reply in the user's language:** Genie matches the language of the user's latest message (English, Hindi in Devanagari, or Hinglish in Roman Hindi) while keeping dish names, restaurant names, rupee amounts, and tool names unchanged.
+
+## Group orders
+
+- **Create & join:** `create_group` creates a shared group cart with the caller as host and returns a random `invite_code` **once** (only its SHA-256 hash is stored in `groups.code_hash`). Other users join with `join_group(invite_code)`.
+- **Shared cart:** pass optional `group_id` to `add_to_cart`, `view_cart`, `preview_order`, and `place_order`. Members can edit/remove only their own items (`not_item_owner`), and the one-restaurant rule applies across the whole group.
+- **Host-only placement & cancellation:** only `host_user_id` may place (`place_order`) or cancel (`cancel_order`) a group order (`not_host`, HTTP `403`). Budget and high-value checks use the host's `default_budget`.
+- **Member-wide safety checks:** every cart line is checked against every current member's diet and allergens at `view_cart`, `preview_order`, and `place_order` (`group_dish_blocked`, HTTP `409`). Details carry member `user_id` values only (never emails or names).
+- **Tracking & privacy:** any current group member can call `track_order` on the group order; non-members receive `not_found` (identical to an unknown group or order id) to prevent ID probing.
+- **Genie scope:** Genie keeps using the original 8 personal-cart tools only (without `group_id`).
 
 ### Not yet verified
 
@@ -93,8 +108,8 @@ Each call creates a new user. Or sign up through `/api/auth/signup`.
 
 - **URL:** `https://<your-backend>/mcp` (locally `http://127.0.0.1:8000/mcp`)
 - **Header:** `Authorization: Bearer <token>`. Requests without a valid token get `401`.
-- **Tools:** `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`,
-  `place_order`, `track_order`, `cancel_order`
+- **Tools (11):** `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`,
+  `place_order`, `track_order`, `cancel_order`, `create_group`, `join_group`, `leave_group`
 
 Ordering follows two steps: `preview_order` returns a single-use `confirmation_id`, and `place_order` consumes it.
 The confirmation is bound to the exact cart, so it fails if the cart changes or it expires.
@@ -158,6 +173,7 @@ It does not use a model to judge replies, so it may miss subtle failures. Read t
 - Tokens (input / output): `547971` / `5083`
 - Estimated cost (USD, estimate from recorded tokens): **`$0.1771`** across 40 intents (`~$0.0044`/intent) at published `gemini-3.5-flash-lite` paid-tier rates of `$0.30`/1M input and `$2.50`/1M output (`547971/1e6 * 0.30 + 5083/1e6 * 2.50 = 0.16439 + 0.01271 = $0.1771`). Source: [Google Gemini API Pricing](https://aistudio.google.com/docs/pricing) (checked 2026-12-25; Free Tier is listed as free of charge).
 - Note on intent #4 (`"something nice"`): returned a valid clarifying question with `0` tool calls, followed by a parenthetical example (`(For example: ...)`), so the rule-based `endswith("?")` check marked it `false` (see [evals/REPORT.md](evals/REPORT.md)).
+- Language-rule run (separate from baseline): **40/40 single run after one prompt refinement (commit `ce3a6ed`); earlier 37/40 with first wording.**
 
 ## Environment variables
 

@@ -164,7 +164,7 @@ export default function AuthPage() {
                 <div className="stat-label">Verified dishes</div>
               </div>
               <div className="stat-tile glass">
-                <div className="stat-value gradient-text">8</div>
+                <div className="stat-value gradient-text">11</div>
                 <div className="stat-label">Typed MCP tools</div>
               </div>
               <div className="stat-tile glass">
