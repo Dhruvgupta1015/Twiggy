@@ -3,17 +3,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { Order, OrderStatus } from "@/lib/types";
-import { IconClock, IconPackage, IconRefresh, IconShieldAlert, IconX } from "./Icons";
+import { IconCheck, IconClock, IconPackage, IconRefresh, IconShieldAlert, IconX } from "./Icons";
 
 const STAGES: OrderStatus[] = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 const STAGE_LABELS: Record<OrderStatus, string> = {
   PLACED: "Placed",
   ACCEPTED: "Accepted",
   PREPARING: "Preparing",
-  OUT_FOR_DELIVERY: "On the way",
+  OUT_FOR_DELIVERY: "Out for delivery",
   DELIVERED: "Delivered",
   CANCELLED: "Cancelled",
 };
+
+const POLL_INTERVAL_MS = 15000;
 
 type Props = {
   token: string;
@@ -27,30 +29,39 @@ export function OrdersView({ token, refreshSignal, onNotify, onAuthFailure }: Pr
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await api<{ orders: Order[] }>("/api/orders", { token });
-      setOrders(res.orders);
-      setError(null);
-    } catch (err) {
-      if (!onAuthFailure(err)) {
-        setError(err instanceof ApiError ? err.message : "Could not load orders.");
+  const load = useCallback(
+    async (isBackground = false) => {
+      try {
+        const res = await api<{ orders: Order[] }>("/api/orders", { token });
+        setOrders(res.orders);
+        setError(null);
+        setRefreshNote(null);
+      } catch (err) {
+        if (onAuthFailure(err)) return;
+        if (isBackground) {
+          // Keep last known statuses and show a small non-blocking note.
+          setRefreshNote("Could not refresh");
+        } else {
+          setError(err instanceof ApiError ? err.message : "Could not load orders.");
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [token, onAuthFailure]);
+    },
+    [token, onAuthFailure],
+  );
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load, refreshSignal]);
 
-  // Poll every 10s so the deterministic simulator advances live in the UI.
+  // Poll every 15s while any order is active; stop when all are DELIVERED/CANCELLED or on unmount.
   useEffect(() => {
     const hasActive = orders.some((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
     if (!hasActive) return;
-    const timer = window.setInterval(() => void load(), 10000);
+    const timer = window.setInterval(() => void load(true), POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [orders, load]);
 
@@ -70,17 +81,24 @@ export function OrdersView({ token, refreshSignal, onNotify, onAuthFailure }: Pr
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
       <div className="glass" style={{ borderRadius: 18, padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div>
           <h2 className="font-display" style={{ margin: 0, fontSize: "1.45rem", fontWeight: 500 }}>Live Order Simulator</h2>
           <p style={{ margin: "3px 0 0", fontSize: "0.83rem", color: "var(--muted)" }}>
-            Deterministic lifecycle driven by elapsed time — no background worker needed. Auto-refreshes every 10s.
+            Deterministic lifecycle driven by elapsed time — no background worker needed. Auto-refreshes every 15s.
           </p>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
-          <IconRefresh size={14} /> Refresh
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {refreshNote && (
+            <span className="pill pill-warn" role="status">
+              {refreshNote}
+            </span>
+          )}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load(orders.length > 0)}>
+            <IconRefresh size={14} /> Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -108,6 +126,9 @@ export function OrdersView({ token, refreshSignal, onNotify, onAuthFailure }: Pr
           const canCancel = order.status === "PLACED" || order.status === "ACCEPTED";
           const placedAt = new Date(order.placed_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
           const expectedAt = new Date(order.expected_delivery_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          const cancelledAt = order.cancelled_at
+            ? new Date(order.cancelled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            : null;
 
           return (
             <div key={order.order_id} className="order-card glass">
@@ -123,7 +144,8 @@ export function OrdersView({ token, refreshSignal, onNotify, onAuthFailure }: Pr
                     </span>
                   </div>
                   <div className="font-mono" style={{ fontSize: "0.72rem", color: "var(--muted)", marginTop: 4 }}>
-                    Order {order.order_id.slice(0, 8)} · Placed {placedAt} · Est. arrival {expectedAt} ({order.eta_minutes}m)
+                    Order {order.order_id.slice(0, 8)} · Placed {placedAt}
+                    {!isCancelled && ` · Est. delivery ${expectedAt} (${order.eta_minutes}m)`}
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -142,18 +164,40 @@ export function OrdersView({ token, refreshSignal, onNotify, onAuthFailure }: Pr
                 </div>
               </div>
 
-              {!isCancelled && (
-                <div className="timeline">
-                  {STAGES.map((stage, idx) => {
-                    const done = idx < currentIndex || order.status === "DELIVERED";
-                    const current = idx === currentIndex && order.status !== "DELIVERED";
-                    return (
-                      <div key={stage} className={`timeline-step ${done ? "done" : current ? "current" : ""}`}>
-                        <div className={`timeline-bar ${done ? "done" : current ? "current" : ""}`} />
-                        <span className="timeline-label">{STAGE_LABELS[stage]}</span>
-                      </div>
-                    );
-                  })}
+              {isCancelled ? (
+                <div className="alert alert-danger order-cancelled-state" role="status">
+                  <IconX size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>
+                    <strong>Order cancelled</strong>
+                    {cancelledAt ? ` at ${cancelledAt}` : ""}. It is no longer on the delivery timeline.
+                  </span>
+                </div>
+              ) : (
+                <div className="timeline-scroll">
+                  <div className="timeline" role="list" aria-label="Order progress timeline">
+                    {STAGES.map((stage, idx) => {
+                      const done = idx < currentIndex || order.status === "DELIVERED";
+                      const current = idx === currentIndex && order.status !== "DELIVERED";
+                      return (
+                        <div
+                          key={stage}
+                          role="listitem"
+                          aria-current={current ? "step" : undefined}
+                          className={`timeline-step ${done ? "done" : current ? "current" : ""}`}
+                        >
+                          <div className="timeline-node-row">
+                            <span className={`timeline-dot ${done ? "done" : current ? "current" : ""}`}>
+                              {done ? <IconCheck size={11} /> : null}
+                            </span>
+                            {idx < STAGES.length - 1 && (
+                              <div className={`timeline-bar ${done ? "done" : current ? "current" : ""}`} />
+                            )}
+                          </div>
+                          <span className="timeline-label">{STAGE_LABELS[stage]}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
