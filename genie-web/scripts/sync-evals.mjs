@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,23 +16,44 @@ if (!existsSync(sourcePath)) {
   process.exit(1);
 }
 
-let sourceCommit = "unknown";
-try {
-  sourceCommit = execSync("git rev-parse --short HEAD", {
-    cwd: repoRoot,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  }).trim();
-} catch {
-  sourceCommit = "unknown";
+const rawJson = readFileSync(sourcePath, "utf8");
+const parsed = JSON.parse(rawJson);
+const evalGeneratedAt = typeof parsed.generated_at === "string" ? parsed.generated_at : "unknown";
+
+function gitShort(cmd) {
+  try {
+    return (
+      execSync(cmd, {
+        cwd: repoRoot,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim() || "unknown"
+    );
+  } catch {
+    return "unknown";
+  }
 }
+
+const evalSourceCommit = gitShort("git log -1 --format=%h -- evals/results.json");
+const snapshotCopiedAtCommit = gitShort("git rev-parse --short HEAD");
 
 mkdirSync(outDir, { recursive: true });
 copyFileSync(sourcePath, destPath);
 writeFileSync(
   metaPath,
-  `${JSON.stringify({ source_commit: sourceCommit, source_path: "evals/results.json" }, null, 2)}\n`,
+  `${JSON.stringify(
+    {
+      eval_generated_at: evalGeneratedAt,
+      eval_source_commit: evalSourceCommit,
+      snapshot_copied_at_commit: snapshotCopiedAtCommit,
+      source_path: "evals/results.json",
+    },
+    null,
+    2,
+  )}\n`,
   "utf8",
 );
 
-console.log(`sync-evals: copied evals/results.json -> public/evals/results.json (commit ${sourceCommit})`);
+console.log(
+  `sync-evals: copied evals/results.json -> public/evals/results.json (eval commit ${evalSourceCommit}, copied at ${snapshotCopiedAtCommit})`,
+);

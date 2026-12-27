@@ -77,10 +77,12 @@ function formatGeneratedAt(iso: string): string {
 
 export function EvalsView({
   snapshot,
-  sourceCommit,
+  evalGeneratedAt,
+  evalSourceCommit,
 }: {
   snapshot: EvalSnapshot;
-  sourceCommit: string;
+  evalGeneratedAt: string;
+  evalSourceCommit: string;
 }) {
   const [theme, setThemeState] = useState<ThemeMode>("dark");
   const [filter, setFilter] = useState<Filter>("all");
@@ -209,8 +211,8 @@ export function EvalsView({
                 </div>
                 <h1 className="font-display evals-title">Evaluation Dashboard</h1>
                 <p className="evals-note">
-                  Snapshot of <code className="font-mono">evals/results.json</code>, generated from commit{" "}
-                  <code className="font-mono evals-commit">{sourceCommit}</code>. Live runs are not shown here.
+                  Eval run generated {formatGeneratedAt(evalGeneratedAt)} (commit{" "}
+                  <code className="font-mono evals-commit">{evalSourceCommit}</code>). This page is a static snapshot; live runs are not shown here.
                 </p>
               </div>
               <div className="evals-meta-pills">
