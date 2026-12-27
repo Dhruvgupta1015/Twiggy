@@ -603,16 +603,21 @@ export function GroupsView({
                         type="button"
                         className="btn btn-primary btn-sm"
                         style={{ flex: 1 }}
-                        disabled={placeBusy || secondsLeft === 0}
+                        disabled={placeBusy || secondsLeft === 0 || !isHost}
                         onClick={confirmPlace}
                       >
                         {placeBusy ? <span className="spinner" /> : <IconZap size={14} />}
-                        {isHost ? `Place Order (₹${preview.subtotal})` : `Place Order (host only)`}
+                        {isHost ? `Place Order (₹${preview.subtotal})` : "Place Order (host only)"}
                       </button>
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreview(null)}>
                         Back
                       </button>
                     </div>
+                    {!isHost && (
+                      <div style={{ fontSize: "0.73rem", color: "var(--muted)" }}>
+                        Only the host can place the order.
+                      </div>
+                    )}
                   </div>
                 )}
               </>
