@@ -22,6 +22,7 @@ from app.config import Settings
 from app.errors import ServiceError
 from app.services import cart as cart_service
 from app.services import catalog
+from app.services import groups as group_service
 from app.services import orders as order_service
 from app.services.auth import get_profile
 
@@ -63,19 +64,34 @@ class AddToCartArgs(_Args):
     dish_id: str = Field(pattern=r"^D\d{4}$", description="Dish id such as D0001.")
     quantity: int = Field(ge=0, le=20, description="Set the quantity of this dish. 0 removes it.")
     replace_restaurant: bool = Field(default=False, description="Clear the cart first if it holds items from another restaurant.")
+    group_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Optional group id for a shared group cart.")
 
 
 class NoArgs(_Args):
     pass
 
 
+class ViewCartArgs(_Args):
+    group_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Optional group id for a shared group cart.")
+
+
 class PreviewOrderArgs(_Args):
     acknowledge_over_budget: bool = Field(default=False, description="Set true only after the user agrees to an order above their default budget.")
     confirm_high_value: bool = Field(default=False, description="Set true only after the user agrees to an order above the high-value threshold.")
+    group_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Optional group id for a shared group cart.")
 
 
 class PlaceOrderArgs(_Args):
     confirmation_id: str = Field(min_length=8, max_length=64, description="confirmation_id returned by preview_order.")
+    group_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Optional group id for a shared group cart.")
+
+
+class JoinGroupArgs(_Args):
+    invite_code: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Invite code returned by create_group.")
+
+
+class LeaveGroupArgs(_Args):
+    group_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Group id to leave.")
 
 
 class OrderIdArgs(_Args):
@@ -121,6 +137,17 @@ def get_menu(ctx: ToolContext, args: GetMenuArgs) -> dict[str, Any]:
 
 
 def add_to_cart(ctx: ToolContext, args: AddToCartArgs) -> dict[str, Any]:
+    if args.group_id is not None:
+        return group_service.group_add_to_cart(
+            ctx.conn,
+            ctx.user_id,
+            args.group_id,
+            ctx.settings.travel_speed_kmph,
+            dish_id=args.dish_id,
+            quantity=args.quantity,
+            replace_restaurant=args.replace_restaurant,
+            now=ctx.clock(),
+        )
     return cart_service.add_to_cart(
         ctx.conn,
         ctx.user_id,
@@ -133,11 +160,26 @@ def add_to_cart(ctx: ToolContext, args: AddToCartArgs) -> dict[str, Any]:
     )
 
 
-def view_cart(ctx: ToolContext, args: NoArgs) -> dict[str, Any]:
+def view_cart(ctx: ToolContext, args: ViewCartArgs) -> dict[str, Any]:
+    if args.group_id is not None:
+        return group_service.group_view_cart(ctx.conn, ctx.user_id, args.group_id, ctx.settings.travel_speed_kmph)
     return cart_service.view_cart(ctx.conn, ctx.user_id, _profile(ctx), ctx.settings.travel_speed_kmph)
 
 
 def preview_order(ctx: ToolContext, args: PreviewOrderArgs) -> dict[str, Any]:
+    if args.group_id is not None:
+        return group_service.group_preview_order(
+            ctx.conn,
+            ctx.user_id,
+            args.group_id,
+            ctx.settings.travel_speed_kmph,
+            high_value_threshold=ctx.settings.high_value_threshold,
+            ttl_seconds=ctx.settings.confirmation_ttl_seconds,
+            now=ctx.clock(),
+            acknowledge_over_budget=args.acknowledge_over_budget,
+            confirm_high_value=args.confirm_high_value,
+            turn_id=ctx.turn_id,
+        )
     return order_service.preview_order(
         ctx.conn,
         ctx.user_id,
@@ -153,6 +195,17 @@ def preview_order(ctx: ToolContext, args: PreviewOrderArgs) -> dict[str, Any]:
 
 
 def place_order(ctx: ToolContext, args: PlaceOrderArgs) -> dict[str, Any]:
+    if args.group_id is not None:
+        return group_service.group_place_order(
+            ctx.conn,
+            ctx.user_id,
+            args.group_id,
+            ctx.settings.travel_speed_kmph,
+            ctx.settings.sim_speed,
+            confirmation_id=args.confirmation_id,
+            now=ctx.clock(),
+            turn_id=ctx.turn_id,
+        )
     return order_service.place_order(
         ctx.conn,
         ctx.user_id,
@@ -163,6 +216,18 @@ def place_order(ctx: ToolContext, args: PlaceOrderArgs) -> dict[str, Any]:
         now=ctx.clock(),
         turn_id=ctx.turn_id,
     )
+
+
+def create_group(ctx: ToolContext, args: NoArgs) -> dict[str, Any]:
+    return group_service.create_group(ctx.conn, ctx.user_id, ctx.clock())
+
+
+def join_group(ctx: ToolContext, args: JoinGroupArgs) -> dict[str, Any]:
+    return group_service.join_group(ctx.conn, ctx.user_id, args.invite_code, ctx.clock())
+
+
+def leave_group(ctx: ToolContext, args: LeaveGroupArgs) -> dict[str, Any]:
+    return group_service.leave_group(ctx.conn, ctx.user_id, args.group_id, ctx.clock())
 
 
 def track_order(ctx: ToolContext, args: OrderIdArgs) -> dict[str, Any]:
@@ -206,7 +271,7 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "view_cart",
         "Show the user's cart: items, subtotal, ETA, and any items that no longer match the profile.",
-        NoArgs,
+        ViewCartArgs,
         view_cart,
     ),
     ToolSpec(
@@ -235,6 +300,24 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
         "Cancel one of the user's orders. Allowed only while the status is PLACED or ACCEPTED.",
         OrderIdArgs,
         cancel_order,
+    ),
+    ToolSpec(
+        "create_group",
+        "Create a shared group order cart with the caller as host. Returns a plaintext invite_code once.",
+        NoArgs,
+        create_group,
+    ),
+    ToolSpec(
+        "join_group",
+        "Join an existing group order using its invite_code.",
+        JoinGroupArgs,
+        join_group,
+    ),
+    ToolSpec(
+        "leave_group",
+        "Leave a group order. The host cannot leave while other members remain.",
+        LeaveGroupArgs,
+        leave_group,
     ),
 )
 

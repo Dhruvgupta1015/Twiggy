@@ -31,6 +31,9 @@ EXPECTED_TOOLS = {
     "place_order",
     "track_order",
     "cancel_order",
+    "create_group",
+    "join_group",
+    "leave_group",
 }
 
 

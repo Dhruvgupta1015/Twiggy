@@ -27,15 +27,26 @@ FALLBACK_TEXT = "I could not finish that request. Please try again, or rephrase 
 CONTEXT_ERROR_TEXT = "The language model is unavailable right now. Please try again in a moment."
 
 
+GROUP_ONLY_TOOLS = frozenset({"create_group", "join_group", "leave_group"})
+
+
 def tool_declarations() -> list[dict[str, Any]]:
+    """Expose only the original 8 personal tools (without group_id) to Genie in v1."""
     declarations = []
     for spec in TOOL_SPECS:
-        schema = spec.args_model.model_json_schema()
+        if spec.name in GROUP_ONLY_TOOLS:
+            continue
+        schema = _clean(spec.args_model.model_json_schema())
+        props = schema.get("properties")
+        if isinstance(props, dict) and "group_id" in props:
+            props.pop("group_id")
+            if isinstance(schema.get("required"), list):
+                schema["required"] = [r for r in schema["required"] if r != "group_id"]
         declarations.append(
             {
                 "name": spec.name,
                 "description": spec.description,
-                "parameters": _clean(schema),
+                "parameters": schema,
             }
         )
     return declarations

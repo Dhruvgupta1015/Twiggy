@@ -77,6 +77,7 @@ class CartItem(BaseModel):
     quantity: int
     unit_price: int
     line_total: int
+    added_by_user_id: str | None = None
 
 
 class CartRestaurant(BaseModel):
@@ -98,7 +99,11 @@ class CartData(BaseModel):
     over_budget: bool
     restaurant: CartRestaurant | None = None
     eta_minutes: int | None = None
-    blocked_items: list[BlockedItem]
+    blocked_items: list[BlockedItem] | None = None
+    # Group cart fields (present when group_id is provided)
+    group_id: str | None = None
+    host_user_id: str | None = None
+    members: list[str] | None = None
 
 
 class OrderRestaurant(BaseModel):
@@ -107,6 +112,7 @@ class OrderRestaurant(BaseModel):
 
 
 class PreviewOrderData(BaseModel):
+    group_id: str | None = None
     restaurant: OrderRestaurant
     items: list[CartItem]
     subtotal: int
@@ -134,6 +140,31 @@ class OrderData(BaseModel):
     placed_at: str
     expected_delivery_at: str
     cancelled_at: str | None = None
+    group_id: str | None = None
+    placed_by_user_id: str | None = None
+
+
+class CreateGroupData(BaseModel):
+    group_id: str
+    invite_code: str
+    host_user_id: str
+    restaurant_id: str | None = None
+    members: list[str]
+    created_at: str
+
+
+class GroupSummaryData(BaseModel):
+    group_id: str
+    host_user_id: str
+    restaurant_id: str | None = None
+    members: list[str]
+    created_at: str
+
+
+class LeaveGroupData(BaseModel):
+    group_id: str
+    left: bool
+    group_deleted: bool
 
 
 class SearchRestaurantsOutput(BaseModel):
@@ -163,4 +194,22 @@ class PreviewOrderOutput(BaseModel):
 class OrderOutput(BaseModel):
     ok: bool
     data: OrderData | None = None
+    error: ToolError | None = None
+
+
+class CreateGroupOutput(BaseModel):
+    ok: bool
+    data: CreateGroupData | None = None
+    error: ToolError | None = None
+
+
+class JoinGroupOutput(BaseModel):
+    ok: bool
+    data: GroupSummaryData | None = None
+    error: ToolError | None = None
+
+
+class LeaveGroupOutput(BaseModel):
+    ok: bool
+    data: LeaveGroupData | None = None
     error: ToolError | None = None

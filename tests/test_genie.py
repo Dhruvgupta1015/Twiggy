@@ -331,3 +331,23 @@ def test_system_prompt_contains_language_rule():
     assert "Reply in the same language as the user's latest message." in SYSTEM_PROMPT
     assert "If the latest message is in English, reply in English" in SYSTEM_PROMPT
     assert "Hindi (Devanagari) or Hinglish (Roman Hindi)" in SYSTEM_PROMPT
+
+
+def test_genie_declarations_expose_only_eight_personal_tools_without_group_id():
+    from app.genie.agent import tool_declarations
+
+    decls = tool_declarations()
+    names = {d["name"] for d in decls}
+    assert names == {
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "view_cart",
+        "preview_order",
+        "place_order",
+        "track_order",
+        "cancel_order",
+    }
+    for decl in decls:
+        props = decl["parameters"].get("properties", {})
+        assert "group_id" not in props, f"group_id leaked into Genie tool {decl['name']}"
