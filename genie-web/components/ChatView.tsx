@@ -2,7 +2,59 @@
 
 import { FormEvent, Fragment, ReactNode, useEffect, useRef, useState } from "react";
 import type { Profile } from "@/lib/types";
-import { GenieMark, IconCheck, IconCompass, IconSend, IconShieldAlert, IconSparkles, IconTrash } from "./Icons";
+import { GenieMark, IconCheck, IconCompass, IconMic, IconSend, IconShieldAlert, IconSparkles, IconTrash } from "./Icons";
+
+type SpeechRecognitionEventLike = {
+  results: ArrayLike<{
+    isFinal: boolean;
+    0: { transcript: string };
+  }>;
+};
+
+type SpeechRecognitionErrorEventLike = {
+  error: string;
+};
+
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+function voiceErrorMessage(code: string): string {
+  switch (code) {
+    case "not-allowed":
+    case "service-not-allowed":
+      return "Microphone permission denied.";
+    case "no-speech":
+      return "No speech detected. Try again.";
+    case "audio-capture":
+      return "No microphone found.";
+    case "network":
+      return "Speech service unavailable.";
+    case "aborted":
+      return "";
+    default:
+      return "Could not capture voice input.";
+  }
+}
 
 export type TraceStep = {
   id: number;
@@ -95,7 +147,94 @@ export function ChatView({
   onOpenExplore,
 }: Props) {
   const logEnd = useRef<HTMLDivElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const inputRef = useRef(input);
+  const onInputChangeRef = useRef(onInputChange);
   const [expandedJson, setExpandedJson] = useState<Record<number, boolean>>({});
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
+
+  useEffect(() => {
+    onInputChangeRef.current = onInputChange;
+  }, [onInputChange]);
+
+  useEffect(() => {
+    setVoiceSupported(getSpeechRecognitionCtor() !== null);
+    return () => {
+      const rec = recognitionRef.current;
+      recognitionRef.current = null;
+      if (rec) {
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = null;
+        try {
+          rec.abort();
+        } catch {
+          // ignored during unmount cleanup
+        }
+      }
+    };
+  }, []);
+
+  function stopListening() {
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      try {
+        rec.stop();
+      } catch {
+        // ignored if already stopped
+      }
+    }
+    setListening(false);
+  }
+
+  function toggleVoice() {
+    if (listening) {
+      stopListening();
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
+    setVoiceError(null);
+    try {
+      const rec = new Ctor();
+      rec.lang = "en-IN";
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onresult = (event) => {
+        const last = event.results[event.results.length - 1];
+        if (!last || !last.isFinal) return;
+        const transcript = last[0]?.transcript?.trim();
+        if (!transcript) return;
+        const current = inputRef.current;
+        const separator = current && !/\s$/.test(current) ? " " : "";
+        onInputChangeRef.current(`${current}${separator}${transcript}`);
+      };
+      rec.onerror = (event) => {
+        const msg = voiceErrorMessage(event.error);
+        if (msg) setVoiceError(msg);
+        recognitionRef.current = null;
+        setListening(false);
+      };
+      rec.onend = () => {
+        recognitionRef.current = null;
+        setListening(false);
+      };
+      recognitionRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+      setVoiceError("Could not start voice input.");
+    }
+  }
 
   useEffect(() => {
     logEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -263,13 +402,34 @@ export function ChatView({
               }
             }}
           />
+          {voiceSupported && (
+            <button
+              type="button"
+              className={`mic-btn ${listening ? "listening" : ""}`}
+              aria-label="Speak your message"
+              aria-pressed={listening}
+              title={listening ? "Stop listening" : "Speak your message (en-IN)"}
+              disabled={busy}
+              onClick={toggleVoice}
+            >
+              <IconMic size={16} />
+            </button>
+          )}
           <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !input.trim()} style={{ padding: "10px 15px" }}>
             {busy ? <span className="spinner" /> : <IconSend size={15} />}
             Send
           </button>
         </div>
         <div className="composer-hint">
-          <span>Press Enter to send · Shift+Enter for new line</span>
+          <span>
+            {listening ? (
+              <span className="mic-hint listening">Listening… click mic to stop</span>
+            ) : voiceError ? (
+              <span className="mic-hint error" role="alert">{voiceError}</span>
+            ) : (
+              "Press Enter to send · Shift+Enter for new line"
+            )}
+          </span>
           <span>Same-turn order placement blocked in code</span>
         </div>
       </form>
