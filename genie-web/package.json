@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "sync:evals": "node scripts/sync-evals.mjs",
     "lint": "next lint --dir app --dir lib --dir components"
   },
   "engines": {

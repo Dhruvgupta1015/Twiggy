@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
@@ -16,6 +17,7 @@ import { ProfileDrawer } from "@/components/ProfileDrawer";
 import {
   GenieMark,
   IconBag,
+  IconBarChart,
   IconCheck,
   IconCompass,
   IconLogOut,
@@ -325,6 +327,10 @@ export default function WorkspacePage() {
                 </button>
               );
             })}
+            <Link href="/evals" className="nav-tab" style={{ textDecoration: "none" }}>
+              <IconBarChart size={15} />
+              Evals
+            </Link>
           </nav>
 
           <div className="nav-right">
@@ -362,6 +368,9 @@ export default function WorkspacePage() {
               </button>
             );
           })}
+          <Link href="/evals" className="nav-tab" style={{ textDecoration: "none" }}>
+            <IconBarChart size={14} /> Evals
+          </Link>
         </div>
 
         <main className="workspace-grid">

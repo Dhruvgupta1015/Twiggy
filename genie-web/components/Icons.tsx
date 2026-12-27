@@ -353,3 +353,13 @@ export function IconUsers(props: IconProps) {
     </Base>
   );
 }
+
+export function IconBarChart(props: IconProps) {
+  return (
+    <Base {...props}>
+      <line x1="6" y1="20" x2="6" y2="14" />
+      <line x1="12" y1="20" x2="12" y2="8" />
+      <line x1="18" y1="20" x2="18" y2="4" />
+    </Base>
+  );
+}

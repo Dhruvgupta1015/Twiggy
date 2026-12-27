@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
@@ -7,6 +8,7 @@ import { clearSession, getTheme, getToken, setTheme, setToken, type ThemeMode } 
 import { ALL_ALLERGENS, ALL_CITIES, ALL_CUISINES, DIET_OPTIONS, type Diet } from "@/lib/types";
 import {
   GenieMark,
+  IconBarChart,
   IconEye,
   IconEyeOff,
   IconLock,
@@ -128,6 +130,10 @@ export default function AuthPage() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <Link href="/evals" className="btn btn-ghost btn-sm" style={{ textDecoration: "none" }}>
+              <IconBarChart size={14} />
+              Evals
+            </Link>
             <span className={`pill ${apiOnline === true ? "pill-ok" : apiOnline === false ? "pill-danger" : ""}`}>
               <span className={`live-dot ${apiOnline === false ? "danger" : apiOnline === null ? "warn" : ""}`} />
               {apiOnline === true ? "API Online" : apiOnline === false ? "API Offline" : "Checking API…"}
