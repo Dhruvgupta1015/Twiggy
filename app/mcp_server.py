@@ -29,6 +29,7 @@ from app.mcp_schemas import (
     PreviewOrderOutput,
     SearchRestaurantsOutput,
 )
+from app.rate_limit import SlidingWindowRateLimiter, rate_limit_tool_error
 from app.services.auth import user_id_for_token
 from app.tools import TOOLS_BY_NAME, ToolContext, call_tool
 
@@ -45,13 +46,23 @@ def bearer_from_headers(headers: Any) -> str | None:
     return token.strip()
 
 
-def _invoke(ctx: Context, settings: Settings, name: str, args: dict[str, Any]) -> dict[str, Any]:
+def _invoke(
+    ctx: Context,
+    settings: Settings,
+    name: str,
+    args: dict[str, Any],
+    rate_limiter: SlidingWindowRateLimiter | None = None,
+) -> dict[str, Any]:
     token = bearer_from_headers(ctx.headers)
     conn = connect(settings.database_path)
     try:
         user_id = user_id_for_token(conn, token) if token else None
         if user_id is None:
             return {"ok": False, "error": {"code": "unauthorized", "message": "a valid bearer token is required"}}
+        if rate_limiter is not None:
+            allowed, retry_after = rate_limiter.check(user_id)
+            if not allowed:
+                return rate_limit_tool_error(retry_after)
         return call_tool(ToolContext(conn, user_id, settings), name, args)
     finally:
         conn.close()
@@ -61,11 +72,16 @@ def _description(name: str) -> str:
     return TOOLS_BY_NAME[name].description
 
 
-def build_mcp_server(settings: Settings) -> MCPServer:
+def build_mcp_server(
+    settings: Settings,
+    rate_limiter: SlidingWindowRateLimiter | None = None,
+) -> MCPServer:
     """Build the MCP server bound to the app's settings (never to ambient environment variables)."""
 
+    limiter = rate_limiter or SlidingWindowRateLimiter(limit=settings.rate_limit_per_minute, window_seconds=60.0)
+
     def invoke(ctx: Context, name: str, args: dict[str, Any]) -> dict[str, Any]:
-        return _invoke(ctx, settings, name, args)
+        return _invoke(ctx, settings, name, args, rate_limiter=limiter)
 
     mcp = MCPServer(
         name="twiggy",

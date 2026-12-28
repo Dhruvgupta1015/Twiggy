@@ -47,6 +47,7 @@ class Settings:
     enable_eval_token: bool
     genie_max_steps: int
     genie_history_limit: int
+    rate_limit_per_minute: int = 20
 
 
 def get_settings() -> Settings:
@@ -72,4 +73,6 @@ def get_settings() -> Settings:
         enable_eval_token=_bool("ENABLE_EVAL_TOKEN", True),
         genie_max_steps=_int("GENIE_MAX_STEPS", 8),
         genie_history_limit=_int("GENIE_HISTORY_LIMIT", 30),
+        # Per-process in-memory sliding-window cap per user on Genie chat and MCP tool calls.
+        rate_limit_per_minute=_int("RATE_LIMIT_PER_MINUTE", 20),
     )
