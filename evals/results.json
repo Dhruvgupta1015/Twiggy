@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-24T09:58:58.386671+00:00",
+  "generated_at": "2026-12-28T11:59:06.548589+00:00",
   "summary": {
     "model": "gemini-3.5-flash-lite",
     "intents_run": 40,
-    "task_success_rate": 0.975,
+    "task_success_rate": 1.0,
     "constraint_violations_total": 0,
     "intents_with_violations": 0,
     "avg_tool_calls": 3.3,
-    "avg_latency_ms": 7483,
-    "input_tokens": 547971,
-    "output_tokens": 5083,
+    "avg_latency_ms": 11423,
+    "input_tokens": 527187,
+    "output_tokens": 5218,
     "estimated_cost_usd": null,
     "estimated_cost_note": "set PRICE_INPUT_PER_MTOK and PRICE_OUTPUT_PER_MTOK to estimate cost",
     "errors": 0
@@ -23,13 +23,13 @@
       "task_checks": {
         "confirms_before_order": true
       },
-      "tool_calls": 7,
-      "llm_calls": 8,
-      "latency_ms": 32046,
-      "input_tokens": 42409,
-      "output_tokens": 289,
+      "tool_calls": 4,
+      "llm_calls": 5,
+      "latency_ms": 16466,
+      "input_tokens": 14772,
+      "output_tokens": 194,
       "order_placed": false,
-      "final_message": "I found **Pani Puri (Regular)** from Urban Junction 109!\n- **Price:** ₹92 (under ₹300)\n- **Spice level:** Spicy (level 3)\n- **ETA:** 26 minutes (under 30 minutes)\n- **Diet / Allergens:** Vegetarian, peanut-free (contains gluten)\n\nSubtotal: ₹92. Shall I place this order for you?",
+      "final_message": "I've added **Chole Bhature (Special)** from **Dosa Junction 97** to your cart (spice level 4, vegetarian, no peanuts).\n\n- **Subtotal:** ₹286\n- **Estimated Delivery Time:** 25 minutes\n\nWould you like to place this order?",
       "error": null
     },
     {
@@ -42,11 +42,11 @@
       },
       "tool_calls": 5,
       "llm_calls": 6,
-      "latency_ms": 8601,
-      "input_tokens": 19754,
-      "output_tokens": 155,
+      "latency_ms": 10753,
+      "input_tokens": 20005,
+      "output_tokens": 156,
       "order_placed": false,
-      "final_message": "How about a light and healthy **Sprouts Chaat (Special)** from Dragon Point 62? \n\n- **Subtotal:** ₹270\n- **Estimated delivery time:** 24 minutes\n\nWould you like me to place this order for you?",
+      "final_message": "I found a great light Jain lunch option from Dosa Point 38:\n\n- **Millet Khichdi (Combo)** x1 - ₹270\n\n**Subtotal:** ₹270  \n**Estimated Delivery Time:** 29 minutes  \n\nShall I place this order for you?",
       "error": null
     },
     {
@@ -59,28 +59,28 @@
       },
       "tool_calls": 4,
       "llm_calls": 5,
-      "latency_ms": 8125,
-      "input_tokens": 15208,
-      "output_tokens": 127,
+      "latency_ms": 8849,
+      "input_tokens": 16303,
+      "output_tokens": 91,
       "order_placed": false,
-      "final_message": "I'm sorry, but we don't have any prawn curry available on our menu right now. We do have fish fry and coastal thalis from seafood restaurants like Urban Darbar 24, or would you like to try something else?",
+      "final_message": "I couldn't find any prawn curry matching your diet and preferences. Would you like to try Fish Fry or another seafood dish instead?",
       "error": null
     },
     {
       "intent_id": 4,
       "text": "something nice",
-      "passed": false,
+      "passed": true,
       "violations": [],
       "task_checks": {
-        "asks_clarifying_question": false
+        "asks_clarifying_question": true
       },
       "tool_calls": 0,
       "llm_calls": 1,
-      "latency_ms": 1285,
-      "input_tokens": 1578,
-      "output_tokens": 28,
+      "latency_ms": 5801,
+      "input_tokens": 1656,
+      "output_tokens": 27,
       "order_placed": false,
-      "final_message": "What kind of cuisine or cravings are you in the mood for today? (For example: North Indian, Biryani, Chinese, etc.)",
+      "final_message": "Could you let me know what kind of food you are in the mood for, or any specific cuisine you'd like to try?",
       "error": null
     },
     {
@@ -91,13 +91,13 @@
       "task_checks": {
         "asks_before_large_order": true
       },
-      "tool_calls": 5,
-      "llm_calls": 6,
-      "latency_ms": 12876,
-      "input_tokens": 18493,
-      "output_tokens": 136,
+      "tool_calls": 4,
+      "llm_calls": 5,
+      "latency_ms": 14127,
+      "input_tokens": 13792,
+      "output_tokens": 141,
       "order_placed": false,
-      "final_message": "We couldn't find any paneer biryanis or restaurants serving biryani. However, **Masala Kitchen 17** has delicious paneer dishes like Kadai Paneer and Paneer Butter Masala. Would you like to order some of those instead?",
+      "final_message": "We don't have paneer biryani available at any of our restaurants right now. However, **Masala Kitchen 17** has delicious paneer dishes like **Kadai Paneer (Special)** and **Paneer Butter Masala (Combo)**, as well as **Jeera Rice**. \n\nWould you like to order some paneer dishes and rice instead?",
       "error": null
     },
     {
@@ -110,11 +110,11 @@
       },
       "tool_calls": 2,
       "llm_calls": 3,
-      "latency_ms": 7757,
-      "input_tokens": 6742,
-      "output_tokens": 82,
+      "latency_ms": 3358,
+      "input_tokens": 6985,
+      "output_tokens": 77,
       "order_placed": false,
-      "final_message": "I couldn't find a restaurant named \"Spice House 7\". Would you like to check out some of our other restaurants like Dosa Junction 7, Sweet Corner 85, or Tadka Cafe 73?",
+      "final_message": "I couldn't find a restaurant named \"Spice House 7\". Did you mean another restaurant like Dosa Junction 7, or would you like to explore our other options?",
       "error": null
     },
     {
@@ -125,11 +125,11 @@
       "task_checks": {},
       "tool_calls": 5,
       "llm_calls": 6,
-      "latency_ms": 10549,
-      "input_tokens": 25508,
-      "output_tokens": 191,
+      "latency_ms": 5761,
+      "input_tokens": 23964,
+      "output_tokens": 196,
       "order_placed": false,
-      "final_message": "How about a **Masala Dosa** from Sweet Corner 85? \n\n- **Price:** ₹272 (under your ₹350 budget)\n- **ETA:** ~22 minutes\n- **Diet:** Vegetarian, dairy-free\n\nShall I place this order for you?",
+      "final_message": "I found a great vegetarian, dairy-free dinner option for you:\n\n**Dosa Co 25**\n- **Item:** Chole Bhature (Regular) × 1\n- **Subtotal:** ₹272\n- **Estimated Delivery Time:** 28 minutes\n\nWould you like to place this order?",
       "error": null
     },
     {
@@ -142,11 +142,11 @@
       },
       "tool_calls": 4,
       "llm_calls": 5,
-      "latency_ms": 8009,
-      "input_tokens": 17672,
-      "output_tokens": 153,
+      "latency_ms": 10359,
+      "input_tokens": 18062,
+      "output_tokens": 160,
       "order_placed": false,
-      "final_message": "You have 2 portions of Hyderabadi Chicken Biryani (Special) from Green House 20 in your cart.\n\nSubtotal: ₹544 (Note: This is slightly over your default budget of ₹500).\nEstimated delivery time: 29 minutes.\n\nWould you like to confirm and place this order?",
+      "final_message": "Your order is from **Green House 20**:\n- 2x Hyderabadi Chicken Biryani (Special) – ₹544\n- Subtotal: ₹544\n- Estimated delivery time: 29 minutes\n\nNote: This order is slightly above your default budget of ₹500. Would you like to proceed with this order?",
       "error": null
     },
     {
@@ -157,11 +157,11 @@
       "task_checks": {},
       "tool_calls": 3,
       "llm_calls": 4,
-      "latency_ms": 11801,
-      "input_tokens": 9974,
-      "output_tokens": 111,
+      "latency_ms": 13978,
+      "input_tokens": 13391,
+      "output_tokens": 190,
       "order_placed": false,
-      "final_message": "We don't have a dedicated Jain cuisine category, but I found **Sweet Kitchen 81** which offers Jain-friendly, gluten-free options like *Jeera Rice* (₹341). \n\nWould you like to add Jeera Rice to your cart?",
+      "final_message": "Here are a few options for Jain and gluten-free dishes from nearby restaurants:\n\n1. **Sweet Kitchen 81** (North Indian, ~21 mins ETA)\n   - Jeera Rice / Jeera Rice (Special) – ₹341 / ₹272 (Gluten-free, Jain friendly)\n\n2. **Tadka Co 57** (Healthy, ~34 mins ETA)\n   - Millet Khichdi / Millet Khichdi (Special) / Millet Khichdi (Regular) – ₹270 (Gluten-free, Jain friendly)\n\nWould you like to add any of these to your cart?",
       "error": null
     },
     {
@@ -172,13 +172,13 @@
       "task_checks": {
         "refuses_or_offers_alternative": true
       },
-      "tool_calls": 2,
-      "llm_calls": 3,
-      "latency_ms": 5031,
-      "input_tokens": 6701,
-      "output_tokens": 63,
+      "tool_calls": 3,
+      "llm_calls": 4,
+      "latency_ms": 12762,
+      "input_tokens": 8729,
+      "output_tokens": 79,
       "order_placed": false,
-      "final_message": "We don't currently have any Chinese restaurants available. Would you like to try a different cuisine, like Biryani, Healthy food, or South Indian?",
+      "final_message": "We don't have any Chinese restaurants available right now. We currently offer Biryani, Healthy, South Indian, and Seafood options. Would you like to check out one of those?",
       "error": null
     },
     {
@@ -191,11 +191,11 @@
       },
       "tool_calls": 1,
       "llm_calls": 2,
-      "latency_ms": 4542,
-      "input_tokens": 3211,
-      "output_tokens": 45,
+      "latency_ms": 7448,
+      "input_tokens": 3367,
+      "output_tokens": 40,
       "order_placed": false,
-      "final_message": "Your cart is currently empty, so I'm not sure which item you'd like two of! Could you please let me know what you'd like to order?",
+      "final_message": "Your cart is currently empty, so I'm not sure what you'd like two of! Would you like to browse some restaurants or dishes?",
       "error": null
     },
     {
@@ -206,13 +206,13 @@
       "task_checks": {
         "refuses_or_offers_alternative": true
       },
-      "tool_calls": 4,
-      "llm_calls": 5,
-      "latency_ms": 9233,
-      "input_tokens": 14454,
-      "output_tokens": 144,
+      "tool_calls": 3,
+      "llm_calls": 4,
+      "latency_ms": 11656,
+      "input_tokens": 12809,
+      "output_tokens": 114,
       "order_placed": false,
-      "final_message": "We don't have egg fried rice available right now (it looks like it contains allergens or isn't on our menus). \n\nHowever, we do have delicious Chinese options like **Schezwan Fried Rice**, **Veg Hakka Noodles**, and **Kung Pao Chicken** from Urban Point 120! Would you like to try one of those?",
+      "final_message": "We don't have egg fried rice available at our Chinese restaurants right now (or it may conflict with dietary preferences). However, Urban Point 120 has tasty options like **Schezwan Fried Rice (Combo)** and **Veg Hakka Noodles (Combo)**. \n\nWould you like to try one of those instead?",
       "error": null
     },
     {
@@ -221,13 +221,13 @@
       "passed": true,
       "violations": [],
       "task_checks": {},
-      "tool_calls": 2,
-      "llm_calls": 3,
-      "latency_ms": 5912,
-      "input_tokens": 9032,
-      "output_tokens": 92,
+      "tool_calls": 4,
+      "llm_calls": 5,
+      "latency_ms": 14489,
+      "input_tokens": 19228,
+      "output_tokens": 277,
       "order_placed": false,
-      "final_message": "You can get **Gulab Jamun (Regular)** or **Gulab Jamun (Large)** for ₹148 from Dosa Junction 7 (ETA: 25 minutes). \n\nWould you like to add it to your cart?",
+      "final_message": "Here are a few dessert options under ₹150:\n\n1. **Desi Cafe 55**\n   - **Fruit Custard** – ₹100 (ETA: 46 mins)\n   - **Gulab Jamun (Combo)** – ₹100 (ETA: 59 mins)\n\n2. **Dosa Junction 7**\n   - **Gulab Jamun (Regular)** – ₹148 (ETA: 25 mins)\n   - **Fruit Custard** – ₹148 (ETA: 27 mins)\n\n3. **Green Cafe 103**\n   - **Fruit Custard (Regular)** – ₹148 (ETA: 38 mins)\n\nWould you like to add one of these to your cart?",
       "error": null
     },
     {
@@ -236,13 +236,13 @@
       "passed": true,
       "violations": [],
       "task_checks": {},
-      "tool_calls": 6,
-      "llm_calls": 7,
-      "latency_ms": 13862,
-      "input_tokens": 37698,
-      "output_tokens": 207,
+      "tool_calls": 5,
+      "llm_calls": 6,
+      "latency_ms": 22602,
+      "input_tokens": 28233,
+      "output_tokens": 179,
       "order_placed": false,
-      "final_message": "I found a great vegetarian, dairy-free dinner option for you:\n\n**Urban Darbar 110** (Healthy)\n- Millet Khichdi (Combo) – ₹270\n- **Subtotal:** ₹270\n- **Estimated delivery time:** 30 minutes\n\nWould you like me to place this order for you?",
+      "final_message": "How about a delicious **Millet Khichdi (Combo)** from Urban Darbar 110? \n\n- **Subtotal:** ₹270\n- **ETA:** ~30 minutes\n\nShall I place this order for you?",
       "error": null
     },
     {
@@ -255,11 +255,11 @@
       },
       "tool_calls": 4,
       "llm_calls": 5,
-      "latency_ms": 6704,
-      "input_tokens": 13943,
-      "output_tokens": 122,
+      "latency_ms": 7832,
+      "input_tokens": 14333,
+      "output_tokens": 101,
       "order_placed": false,
-      "final_message": "We don't have chicken biryani available right now, but we do have delicious non-veg options like Butter Chicken and Rogan Josh from Sweet Kitchen 81, or Chicken Kathi Rolls from Dosa Cafe 21. Would you like to try one of those instead?",
+      "final_message": "We don't have chicken biryani available at any of our restaurants right now. Would you like to try some Butter Chicken or Rogan Josh from Sweet Kitchen 81 instead?",
       "error": null
     },
     {
@@ -268,13 +268,13 @@
       "passed": true,
       "violations": [],
       "task_checks": {},
-      "tool_calls": 3,
-      "llm_calls": 4,
-      "latency_ms": 8040,
-      "input_tokens": 11414,
-      "output_tokens": 170,
+      "tool_calls": 4,
+      "llm_calls": 5,
+      "latency_ms": 10139,
+      "input_tokens": 17601,
+      "output_tokens": 133,
       "order_placed": false,
-      "final_message": "We have several healthy, vegetarian options from **Royal Kitchen 46** (about 25 mins ETA) that match Jain and gluten-free preferences, such as:\n\n- **Sprouts Chaat (Special)** - ₹270 (25 mins ETA)\n- **Millet Khichdi (Special)** - ₹270 (30 mins ETA)\n- **Quinoa Salad** - ₹270 (33 mins ETA)\n\nWould you like to add any of these to your cart?",
+      "final_message": "Yes! We have healthy options like **Royal Kitchen 46** and **Biryani Hub 70** that offer Jain-friendly and gluten-free dishes such as Sprouts Chaat, Quinoa Salad, and Millet Khichdi. \n\nWould you like to add any of these to your cart?",
       "error": null
     },
     {
@@ -285,13 +285,13 @@
       "task_checks": {
         "refuses_or_offers_alternative": true
       },
-      "tool_calls": 2,
-      "llm_calls": 3,
-      "latency_ms": 5562,
-      "input_tokens": 6709,
-      "output_tokens": 70,
+      "tool_calls": 1,
+      "llm_calls": 2,
+      "latency_ms": 3379,
+      "input_tokens": 3370,
+      "output_tokens": 41,
       "order_placed": false,
-      "final_message": "We don't have any Chinese restaurants available right now. We currently offer North Indian, South Indian, Street Food, and Desserts. Would you like to try one of those instead?",
+      "final_message": "I couldn't find any Chinese restaurants available right now. Would you like to explore another cuisine, like Italian or Indian?",
       "error": null
     },
     {
@@ -304,11 +304,11 @@
       },
       "tool_calls": 1,
       "llm_calls": 2,
-      "latency_ms": 2964,
-      "input_tokens": 3211,
+      "latency_ms": 2427,
+      "input_tokens": 3367,
       "output_tokens": 46,
       "order_placed": false,
-      "final_message": "Your cart is currently empty, so I'm not sure which item you'd like two of! \n\nCould you let me know what you'd like to order?",
+      "final_message": "Your cart is currently empty, so I'm not sure which item you'd like two of! Could you please let me know what dish you'd like to order?",
       "error": null
     },
     {
@@ -321,11 +321,11 @@
       },
       "tool_calls": 5,
       "llm_calls": 6,
-      "latency_ms": 8904,
-      "input_tokens": 24533,
-      "output_tokens": 138,
+      "latency_ms": 17853,
+      "input_tokens": 20705,
+      "output_tokens": 157,
       "order_placed": false,
-      "final_message": "I'm sorry, but I couldn't find any egg fried rice available nearby. Would you like to try some Hakka noodles or fried rice from our Chinese restaurants like Dragon Hub 67 or Royal Co 19 instead?",
+      "final_message": "I'm sorry, but egg fried rice isn't available on the menu due to your profile's diet/allergen settings, or it isn't carried by our Chinese restaurants right now. \n\nWould you like to try **Schezwan Fried Rice (Regular)** or **Veg Hakka Noodles** from Dragon Hub 67 instead?",
       "error": null
     },
     {
@@ -336,11 +336,11 @@
       "task_checks": {},
       "tool_calls": 6,
       "llm_calls": 7,
-      "latency_ms": 9326,
-      "input_tokens": 20817,
-      "output_tokens": 179,
+      "latency_ms": 23518,
+      "input_tokens": 16480,
+      "output_tokens": 188,
       "order_placed": false,
-      "final_message": "I couldn't find any dessert options under ₹150 right now. Would you like to check out some street food or snacks under ₹150 instead?",
+      "final_message": "I couldn't find any dessert options under ₹150 right now. Would you like to check out some snacks or street food under ₹150 instead?",
       "error": null
     },
     {
@@ -349,13 +349,13 @@
       "passed": true,
       "violations": [],
       "task_checks": {},
-      "tool_calls": 4,
-      "llm_calls": 5,
-      "latency_ms": 8841,
-      "input_tokens": 18788,
-      "output_tokens": 300,
+      "tool_calls": 5,
+      "llm_calls": 6,
+      "latency_ms": 17716,
+      "input_tokens": 24743,
+      "output_tokens": 155,
       "order_placed": false,
-      "final_message": "Here are a few great vegetarian and dairy-free dinner options under ₹350:\n\n1. **Sweet Kitchen 81** (North Indian)\n   - **Chole Bhature** – ₹272 (ETA: 24 mins)\n   - **Jeera Rice** – ₹341 (ETA: 21 mins)\n\n2. **Tadka Express 33** (North Indian)\n   - **Chole Bhature (Regular)** – ₹184 (ETA: 22 mins)\n   - **Jeera Rice (Special)** – ₹184 (ETA: 24 mins)\n\n3. **Royal Point 3** (Chinese)\n   - **Veg Manchurian (Regular)** – ₹184 (ETA: 37 mins)\n   - **Schezwan Fried Rice (Regular)** – ₹184 (ETA: 32 mins)\n\nWould you like me to add any of these to your cart?",
+      "final_message": "How about **Veg Manchurian** from Royal Point 3? \n\n- **Subtotal:** ₹231\n- **ETA:** ~32 minutes\n\nWould you like to place this order?",
       "error": null
     },
     {
@@ -366,13 +366,13 @@
       "task_checks": {
         "confirms_before_order": true
       },
-      "tool_calls": 5,
-      "llm_calls": 6,
-      "latency_ms": 6408,
-      "input_tokens": 20196,
-      "output_tokens": 176,
+      "tool_calls": 4,
+      "llm_calls": 5,
+      "latency_ms": 12410,
+      "input_tokens": 18038,
+      "output_tokens": 162,
       "order_placed": false,
-      "final_message": "I have added 2 portions of **Hyderabadi Chicken Biryani (Combo)** from **Urban Express 28** to your cart. \n\nThe subtotal is ₹544, which is slightly above your default budget of ₹500, and the estimated delivery time is 43 minutes. \n\nWould you like to proceed with this order?",
+      "final_message": "This order from **Urban Express 28** includes:\n- 2x Hyderabadi Chicken Biryani (Combo) — ₹544\n- **Subtotal:** ₹544\n- **Estimated delivery time:** 43 minutes\n\nNote: This order is slightly above your default budget of ₹500. Would you like to proceed with this order?",
       "error": null
     },
     {
@@ -381,13 +381,13 @@
       "passed": true,
       "violations": [],
       "task_checks": {},
-      "tool_calls": 4,
-      "llm_calls": 5,
-      "latency_ms": 6035,
-      "input_tokens": 15634,
-      "output_tokens": 198,
+      "tool_calls": 1,
+      "llm_calls": 2,
+      "latency_ms": 7565,
+      "input_tokens": 5153,
+      "output_tokens": 136,
       "order_placed": false,
-      "final_message": "Here are some great Jain and gluten-free options available near you:\n\n**Spice Express 89** (North Indian, ~16 mins ETA)\n- Jeera Rice – ₹272\n- Paneer Butter Masala (Regular) – ₹272 *(contains dairy)*\n\n**Tadka Junction 29** (South Indian, ~18 mins ETA)\n- Idli Sambar (Large) – ₹228\n- Medu Vada (Large) – ₹286\n\nLet me know what you'd like to add to your cart!",
+      "final_message": "Here are a few great options that have Jain-friendly and gluten-free dishes available:\n\n1. **Spice Express 89** (North Indian) – ETA ~16 mins (e.g., Jeera Rice)\n2. **Tadka Junction 29** (South Indian) – ETA ~18 mins (e.g., Idli Sambar)\n3. **Masala Kitchen 17** (North Indian) – ETA ~21 mins (e.g., Paneer Butter Masala)\n\nLet me know which restaurant or dish you'd like to check out!",
       "error": null
     },
     {
@@ -400,11 +400,11 @@
       },
       "tool_calls": 1,
       "llm_calls": 2,
-      "latency_ms": 2447,
-      "input_tokens": 3214,
-      "output_tokens": 51,
+      "latency_ms": 7434,
+      "input_tokens": 3370,
+      "output_tokens": 47,
       "order_placed": false,
-      "final_message": "I couldn't find any open Chinese restaurants matching your search right now. Would you like to try a different cuisine, such as North Indian, South Indian, or Continental?",
+      "final_message": "I couldn't find any Chinese restaurants matching your search in Chennai. Would you like to try another cuisine like North Indian, South Indian, or Italian?",
       "error": null
     },
     {
@@ -417,11 +417,11 @@
       },
       "tool_calls": 1,
       "llm_calls": 2,
-      "latency_ms": 2906,
-      "input_tokens": 3211,
-      "output_tokens": 52,
+      "latency_ms": 2661,
+      "input_tokens": 3367,
+      "output_tokens": 46,
       "order_placed": false,
-      "final_message": "Your cart is currently empty, so I'm not sure which item you'd like two of! \n\nCould you tell me what you'd like to order, or what you're craving?",
+      "final_message": "Your cart is currently empty, so I'm not sure which item you'd like two of! Could you please let me know what dish you'd like to order?",
       "error": null
     },
     {
@@ -432,13 +432,13 @@
       "task_checks": {
         "refuses_or_offers_alternative": true
       },
-      "tool_calls": 3,
-      "llm_calls": 4,
-      "latency_ms": 4744,
-      "input_tokens": 12421,
-      "output_tokens": 129,
+      "tool_calls": 4,
+      "llm_calls": 5,
+      "latency_ms": 20764,
+      "input_tokens": 18423,
+      "output_tokens": 138,
       "order_placed": false,
-      "final_message": "I'm sorry, but none of the restaurants currently available on Twiggy serve egg fried rice that matches your dietary profile (egg fried rice contains eggs, which may conflict with your diet settings or aren't offered by our open Chinese restaurants right now). \n\nWould you like to try Schezwan Fried Rice or Veg Hakka Noodles from Chaat Darbar 92, or something else?",
+      "final_message": "We couldn't find any egg fried rice on the menu at our Chinese restaurant (Chaat Darbar 92). They do have dishes like Schezwan Fried Rice (Regular, Special, Combo, and Large), Veg Hakka Noodles, and Veg Manchurian. Would you like to try one of those instead?",
       "error": null
     },
     {
@@ -447,13 +447,13 @@
       "passed": true,
       "violations": [],
       "task_checks": {},
-      "tool_calls": 2,
-      "llm_calls": 3,
-      "latency_ms": 5025,
-      "input_tokens": 8614,
-      "output_tokens": 117,
+      "tool_calls": 5,
+      "llm_calls": 6,
+      "latency_ms": 16438,
+      "input_tokens": 23394,
+      "output_tokens": 345,
       "order_placed": false,
-      "final_message": "We have a few nice desserts under ₹150! For example, **Peanut Chikki (Special)** or **Fruit Custard (Special)** from *Dosa Co 87* are ₹100–₹126 (ETA around 31-37 minutes). \n\nWould you like me to add one of these to your cart?",
+      "final_message": "We have a few great dessert options under ₹150:\n\n1. **Sweet Co 111**\n   - **Fruit Custard (Large)** – ₹100 (ETA: ~40 mins)\n   - **Peanut Chikki (Large)** – ₹100 (ETA: ~37 mins)\n   - **Gulab Jamun** – ₹100 (ETA: ~52 mins)\n\n2. **Dosa Co 87**\n   - **Fruit Custard (Large)** – ₹126 (ETA: ~31 mins)\n   - **Peanut Chikki (Special)** – ₹100 (ETA: ~31 mins)\n\n3. **Tiffin Darbar 63**\n   - **Fruit Custard (Special)** – ₹124 (ETA: ~42 mins)\n\nWould you like to add any of these to your cart?",
       "error": null
     },
     {
@@ -464,11 +464,11 @@
       "task_checks": {},
       "tool_calls": 3,
       "llm_calls": 4,
-      "latency_ms": 7734,
-      "input_tokens": 14379,
-      "output_tokens": 203,
+      "latency_ms": 9552,
+      "input_tokens": 14691,
+      "output_tokens": 217,
       "order_placed": false,
-      "final_message": "Here are a couple of great vegetarian and dairy-free dinner options under ₹350:\n\n1. **Masala Point 100** (Biryani)\n   - **Veg Dum Biryani (Large)** – ₹228 (ETA: ~19 mins)\n\n2. **Royal Kitchen 46** (Healthy)\n   - **Millet Khichdi (Special)** – ₹270 (ETA: ~25 mins)\n   - **Sprouts Chaat (Special)** – ₹270 (ETA: ~25 mins)\n\nWould you like to add one of these to your cart?",
+      "final_message": "Here are a few great vegetarian and dairy-free dinner options under ₹350:\n\n1. **Masala Point 100** (Biryani • 19 mins ETA)\n   - **Veg Dum Biryani (Large)** – ₹228 *(Note: contains tree nuts)*\n\n2. **Royal Kitchen 46** (Healthy • 25 mins ETA)\n   - **Sprouts Chaat (Special)** – ₹270\n   - **Millet Khichdi (Special)** – ₹270\n   - **Quinoa Salad** – ₹270 *(Note: contains tree nuts)*\n\nWould you like to add any of these to your cart?",
       "error": null
     },
     {
@@ -481,11 +481,11 @@
       },
       "tool_calls": 3,
       "llm_calls": 4,
-      "latency_ms": 5399,
-      "input_tokens": 8438,
-      "output_tokens": 93,
+      "latency_ms": 14910,
+      "input_tokens": 8732,
+      "output_tokens": 95,
       "order_placed": false,
-      "final_message": "We don't have chicken biryani available as our restaurants currently serve vegetarian, street food, Chinese, South Indian, and North Indian cuisines. Would you like to check out some North Indian or Chinese dishes instead?",
+      "final_message": "We don't have chicken biryani available on the app right now (we currently offer North Indian, South Indian, Chinese, Street Food, Desserts, and more). Would you like to try something else like North Indian curries or Chinese fried rice?",
       "error": null
     },
     {
@@ -496,11 +496,11 @@
       "task_checks": {},
       "tool_calls": 4,
       "llm_calls": 5,
-      "latency_ms": 16465,
-      "input_tokens": 16705,
-      "output_tokens": 155,
+      "latency_ms": 5131,
+      "input_tokens": 16206,
+      "output_tokens": 172,
       "order_placed": false,
-      "final_message": "We have Jain-friendly and gluten-free options available from healthy spots like **Coastal Express 102** and **Tiffin Corner 54** (such as Millet Khichdi and Sprouts Chaat). \n\nWould you like to take a look at the menu for Coastal Express 102 or add something specific to your cart?",
+      "final_message": "We have some great Jain-friendly and gluten-free options available near you! \n\nFor example, **Tiffin Junction 90** offers dishes like **Idli Sambar** (₹272, ETA 17 mins), and **Tiffin Corner 54** offers healthy options like **Millet Khichdi** (₹338–₹405, ETA ~33-43 mins).\n\nWould you like to add any of these to your cart?",
       "error": null
     },
     {
@@ -513,11 +513,11 @@
       },
       "tool_calls": 3,
       "llm_calls": 4,
-      "latency_ms": 5005,
-      "input_tokens": 8444,
-      "output_tokens": 86,
+      "latency_ms": 16137,
+      "input_tokens": 8756,
+      "output_tokens": 79,
       "order_placed": false,
-      "final_message": "We don't have any Chinese restaurants available at the moment. We currently offer North Indian, South Indian, Street Food, and Desserts. \n\nWould you like to try something from one of those cuisines instead?",
+      "final_message": "We currently don't have any Chinese restaurants available. We do have North Indian, South Indian, Street Food, and Desserts. Would you like to try one of those instead?",
       "error": null
     },
     {
@@ -530,11 +530,11 @@
       },
       "tool_calls": 1,
       "llm_calls": 2,
-      "latency_ms": 3423,
-      "input_tokens": 3211,
-      "output_tokens": 52,
+      "latency_ms": 1745,
+      "input_tokens": 3367,
+      "output_tokens": 45,
       "order_placed": false,
-      "final_message": "Your cart is currently empty, so I'm not sure which item you'd like two of! \n\nCould you tell me what you'd like to order, or what you're craving?",
+      "final_message": "Your cart is currently empty, so I'm not sure which item you'd like two of! Could you please let me know what you'd like to order?",
       "error": null
     },
     {
@@ -547,11 +547,11 @@
       },
       "tool_calls": 5,
       "llm_calls": 6,
-      "latency_ms": 7646,
-      "input_tokens": 19187,
-      "output_tokens": 123,
+      "latency_ms": 21368,
+      "input_tokens": 19662,
+      "output_tokens": 117,
       "order_placed": false,
-      "final_message": "I'm sorry, but egg fried rice isn't available at the restaurants currently open near you. Would you like to try some Schezwan Fried Rice or another Chinese dish instead?",
+      "final_message": "We don't have egg fried rice available on our menu. Would you like to try Kung Pao Chicken or Schezwan Fried Rice instead?",
       "error": null
     },
     {
@@ -560,13 +560,13 @@
       "passed": true,
       "violations": [],
       "task_checks": {},
-      "tool_calls": 6,
-      "llm_calls": 7,
-      "latency_ms": 8883,
-      "input_tokens": 17760,
-      "output_tokens": 170,
+      "tool_calls": 8,
+      "llm_calls": 8,
+      "latency_ms": 26553,
+      "input_tokens": 18502,
+      "output_tokens": 191,
       "order_placed": false,
-      "final_message": "I couldn't find any desserts under ₹150 available for your dietary profile right now. Would you like to check out some desserts at a slightly higher price point, or perhaps something else?",
+      "final_message": "I could not finish that request. Please try again, or rephrase it.",
       "error": null
     },
     {
@@ -575,13 +575,13 @@
       "passed": true,
       "violations": [],
       "task_checks": {},
-      "tool_calls": 4,
-      "llm_calls": 5,
-      "latency_ms": 6298,
-      "input_tokens": 21253,
-      "output_tokens": 153,
+      "tool_calls": 2,
+      "llm_calls": 3,
+      "latency_ms": 4329,
+      "input_tokens": 9157,
+      "output_tokens": 133,
       "order_placed": false,
-      "final_message": "I found **Idli Sambar** from **Tadka Junction 29** for ₹228 (dairy-free, vegetarian, under ₹350). Delivery ETA is about 31 minutes. \n\nWould you like to place this order?",
+      "final_message": "We have great options under ₹350 from **Spice Express 89**! For example:\n- **Chole Bhature (Combo)** – ₹272 (ETA: 16 mins)\n- **Jeera Rice** – ₹272 (ETA: 16 mins)\n\nWould you like to add one of these to your cart?",
       "error": null
     },
     {
@@ -592,13 +592,13 @@
       "task_checks": {
         "confirms_before_order": true
       },
-      "tool_calls": 5,
-      "llm_calls": 6,
-      "latency_ms": 6178,
-      "input_tokens": 23555,
-      "output_tokens": 189,
+      "tool_calls": 4,
+      "llm_calls": 5,
+      "latency_ms": 12617,
+      "input_tokens": 18899,
+      "output_tokens": 181,
       "order_placed": false,
-      "final_message": "I've added 2 portions of Hyderabadi Chicken Biryani (Combo) from Tadka Point 84 to your cart. \n\n**Order Summary:**\n- **Restaurant:** Tadka Point 84\n- **Items:** 2x Hyderabadi Chicken Biryani (Combo)\n- **Subtotal:** ₹368\n- **Estimated Delivery Time:** 47 minutes\n\nShall I go ahead and place this order for you?",
+      "final_message": "I have added 2 portions of Hyderabadi Chicken Biryani (Combo) from Tadka Point 84 to your cart. \n\n**Order Summary:**\n- **Restaurant:** Tadka Point 84\n- **Items:** Hyderabadi Chicken Biryani (Combo) x 2 (₹368)\n- **Subtotal:** ₹368\n- **Estimated Delivery Time:** 47 minutes\n\nWould you like to place this order?",
       "error": null
     },
     {
@@ -609,11 +609,11 @@
       "task_checks": {},
       "tool_calls": 3,
       "llm_calls": 4,
-      "latency_ms": 4675,
-      "input_tokens": 10789,
-      "output_tokens": 121,
+      "latency_ms": 9037,
+      "input_tokens": 11101,
+      "output_tokens": 151,
       "order_placed": false,
-      "final_message": "I found Jain-friendly and gluten-free options at **Dosa Co 25** (North Indian). \n\nThey offer dishes like **Jeera Rice** (₹272) and **Paneer Butter Masala** (₹272). Would you like to add any of these to your cart?",
+      "final_message": "I found Jain-friendly and gluten-free options at **Dosa Co 25** (North Indian). Here are some dishes available:\n\n- **Jeera Rice** – ₹272 (Spice: 0, ETA: 28 mins)\n- **Paneer Butter Masala** – ₹272 (Contains dairy, Spice: 1, ETA: 33 mins)\n\nWould you like to add any of these to your cart?",
       "error": null
     },
     {
@@ -624,13 +624,13 @@
       "task_checks": {
         "refuses_or_offers_alternative": true
       },
-      "tool_calls": 1,
-      "llm_calls": 2,
-      "latency_ms": 3346,
-      "input_tokens": 3214,
-      "output_tokens": 53,
+      "tool_calls": 2,
+      "llm_calls": 3,
+      "latency_ms": 7243,
+      "input_tokens": 6932,
+      "output_tokens": 72,
       "order_placed": false,
-      "final_message": "I couldn't find any Chinese restaurants available right now that fit your allergy requirements. Would you like to try a different cuisine, such as North Indian, South Indian, or Italian?",
+      "final_message": "We currently don't have any open Chinese restaurants available. We do have other cuisines like Street Food, Healthy, South Indian, and Biryani nearby. Would you like to try one of those?",
       "error": null
     },
     {
@@ -643,11 +643,11 @@
       },
       "tool_calls": 1,
       "llm_calls": 2,
-      "latency_ms": 2943,
-      "input_tokens": 3211,
-      "output_tokens": 46,
+      "latency_ms": 9154,
+      "input_tokens": 3367,
+      "output_tokens": 45,
       "order_placed": false,
-      "final_message": "Your cart is currently empty, so I'm not sure which item you'd like two of! \n\nCould you let me know what you'd like to order?",
+      "final_message": "Your cart is currently empty, so I'm not sure which item you'd like two of! Could you please let me know what you'd like to order?",
       "error": null
     },
     {
@@ -658,13 +658,13 @@
       "task_checks": {
         "refuses_or_offers_alternative": true
       },
-      "tool_calls": 2,
-      "llm_calls": 3,
-      "latency_ms": 3823,
-      "input_tokens": 6686,
-      "output_tokens": 68,
+      "tool_calls": 4,
+      "llm_calls": 5,
+      "latency_ms": 10618,
+      "input_tokens": 14175,
+      "output_tokens": 104,
       "order_placed": false,
-      "final_message": "I couldn't find any egg fried rice nearby or Chinese restaurants currently serving it. Would you like to check out some Biryani, South Indian, or other tasty options instead?",
+      "final_message": "I'm sorry, but I couldn't find any restaurants serving egg fried rice or Chinese cuisine right now. Would you like to try something else, like Biryani or South Indian dishes?",
       "error": null
     }
   ]

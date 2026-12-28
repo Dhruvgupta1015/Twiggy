@@ -30,7 +30,7 @@ For the demo, use Quick demo on the web app to create a fresh user.
 | MCP server, 11 typed tools (M3) | Built; live-verified list and schemas (11 tools) | live Render check via official MCP Python client: tools=11, formal outputSchema, optional group_id on 4 tools, create_group ok=True, search_restaurants is_error=False, no-token 401. Other group tools are covered by local MCP tests and live via REST |
 | Genie agent (M4) | Built & live-verified | 13+ scripted-model tests + live Gemini SSE test (`gemini-3.5-flash-lite`, `POST /api/genie/chat` 200, multi-step tool calls) |
 | Guardrails in code (M5) | Built & verified | enforced in tools; 0 constraint violations across 40 live eval intents; member-wide checks on group orders |
-| Evaluation script (M6) | Built & complete (40/40) | **39/40 passed (`0.975`), 0 violations, 0 errors** with `EVAL_DELAY_SECONDS=20` + retries; see `evals/REPORT.md` |
+| Evaluation script (M6) | Built & complete (40/40) | **40/40 passed (`1.0`), 0 violations, 0 errors** (single run, free tier, `f8bebbe`, 28 Dec 2026); see `evals/REPORT.md` |
 | Streaming tool trace (G1) | Built | SSE route tested; browser smoke test |
 | Web app (Next.js) | Built | typecheck, production build, SSR check (`/` and `/chat` 200); live Chrome smoke test |
 | Group orders (MCP + REST + web UI) | Built; live-verified via REST and web | SHA-256 invite codes, host-only placement/cancel, member-wide diet/allergen checks. Live Render REST flow and two-window Vercel flow passed (15/15). MCP group tools were not called live |
@@ -169,16 +169,17 @@ It does not use a model to judge replies, so it may miss subtle failures. Read t
 
 ### Latest real evaluation summary (`evals/results.json`)
 
-- Model: `gemini-3.5-flash-lite` (run with `EVAL_DELAY_SECONDS=20` and `30s/60s/90s` retries on `llm_unavailable`)
+- **Run:** single run, free tier, `f8bebbe`, 28 Dec 2026, 40/40 (`generated_at`: `2026-12-28T11:59:06.548589+00:00`)
+- Model: `gemini-3.5-flash-lite` (run with `EVAL_DELAY_SECONDS=20` and `30s/60s/90s` retries on `llm_unavailable`; `0` retries triggered)
 - Intents run: `40` (**complete — 0 errors**)
-- Intents passed: `39 / 40` (`task_success_rate`: `0.975`)
+- Intents passed: `40 / 40` (`task_success_rate`: `1.0`)
 - Constraint violations (total): `0` (`intents_with_violations`: `0`)
 - Errors: `0`
 - Average tool calls per intent: `3.3`
-- Average latency: `7483 ms`
-- Tokens (input / output): `547971` / `5083`
-- Estimated cost (USD, estimate from recorded tokens): **`$0.1771`** across 40 intents (`~$0.0044`/intent) at published `gemini-3.5-flash-lite` paid-tier rates of `$0.30`/1M input and `$2.50`/1M output (`547971/1e6 * 0.30 + 5083/1e6 * 2.50 = 0.16439 + 0.01271 = $0.1771`). Source: [Google Gemini API Pricing](https://aistudio.google.com/docs/pricing) (checked 2026-12-25; Free Tier is listed as free of charge).
-- Note on intent #4 (`"something nice"`): returned a valid clarifying question with `0` tool calls, followed by a parenthetical example (`(For example: ...)`), so the rule-based `endswith("?")` check marked it `false` (see [evals/REPORT.md](evals/REPORT.md)).
+- Average latency: `11423 ms`
+- Tokens (input / output): `527187` / `5218`
+- Estimated cost (USD): not recorded in JSON (`estimated_cost_usd`: `null`)
+- Previous baseline run (`144b03e`, 24 Dec 2026): `39 / 40` (`0.975`), `0` violations, `0` errors (`547971` / `5083` tokens, `$0.1771` paid-tier estimate checked 2026-12-25); intent #4 (`"something nice"`) failed the strict `endswith("?")` check.
 - Language-rule run (separate from baseline): **40/40 single run after one prompt refinement (commit `ce3a6ed`); earlier 37/40 with first wording.**
 
 ## Environment variables
