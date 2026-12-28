@@ -14,10 +14,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs
 - **Health:** https://twiggy-api-pxhp.onrender.com/health
 - **MCP endpoint:** https://twiggy-api-pxhp.onrender.com/mcp (requires `Authorization: Bearer <token>`)
 
-The free Render instance sleeps when idle; the first request may take 30-60 seconds.
+Production data is stored in Neon Postgres and survives Render restarts and redeploys (verified: signup, Manual Deploy restart, login returned `200` on commit `865d8d1`).
 
-Free Render plan: the SQLite database resets on restart or redeploy. Restaurants and dishes are
-re-seeded automatically at startup. Users, carts, orders and groups do not survive a restart.
+Free-tier limits: Render sleeps when idle (first request 30-60 s); Neon compute may suspend when idle (first query slower).
+
 For the demo, use Quick demo on the web app to create a fresh user.
 
 ## Demo
@@ -50,9 +50,12 @@ Recorded locally against the same code (commit `f8bebbe`). Not the live Render d
 | Streaming tool trace (G1) | Built | SSE route tested; browser smoke test |
 | Web app (Next.js) | Built | typecheck, production build, SSR check (`/` and `/chat` 200); live Chrome smoke test |
 | Group orders (MCP + REST + web UI) | Built; live-verified via REST and web | SHA-256 invite codes, host-only placement/cancel, member-wide diet/allergen checks. Live Render REST flow and two-window Vercel flow passed (15/15). MCP group tools were not called live |
+| Docker Compose | Built; verified locally | `docker compose up --build`, `api` healthy, `/health` 200, `/` 200 (Docker Desktop, Windows) |
+| Per-token rate limit (Genie chat and MCP tool calls) | Built; 4 pytest tests | in-memory, per process: resets on restart, not shared across workers |
+| Postgres backend | Built; verified locally & on Neon | full test suite passes on local Postgres 16 (`113 passed`); production on Neon verified by signup, restart, login check |
 | Preference memory (G2), live tracking push (G3) | Not built | out of scope for the four-day plan |
 
-Test suite: `103 passed` (backend, including group orders, REST routes, MCP schemas, and pacing/retry tests), `ruff check app tests evals --select F,E9` clean (`All checks passed!`). Frontend: `tsc --noEmit` and `next build` (Turbopack) both succeed.
+Test suite: SQLite suite `112 passed, 1 skipped` (live Postgres concurrency test skipped when `TEST_DATABASE_URL` is unset); Postgres suite `113 passed` (local Postgres 16 via `docker-compose.test.yml`); `ruff check app tests evals --select F,E9` clean (`All checks passed!`). Frontend: `tsc --noEmit` and `next build` (Turbopack) both succeed.
 
 ## Features
 
@@ -275,14 +278,13 @@ redeploy. The catalogue reloads automatically. The service runs one worker becau
 - Allergen and diet rules, closed-restaurant rules, and confirmation rules are enforced in the tools, not only in the prompt.
 - Secrets live only in environment variables. A test scans the repository for key-shaped strings.
 
-## Known limitations
+## Limitations
 
-- Per-user rate limiting (`RATE_LIMIT_PER_MINUTE`, default `20`) covers Genie chat and MCP tool calls only, and is **in-memory and per process**: it resets on restart and does not share across multiple workers (shared limits would require Redis or Postgres). `/api/eval/token`, login, and read endpoints are not rate-limited.
-- The eval-token endpoint creates users without authentication, as the contract requires.
-- SQLite on a free host is ephemeral and single-writer.
-- Confirmation over MCP depends on the client asking the user. The same-turn guard applies only to Genie.
-- The delivery fee and taxes are not modelled, because the dataset has no values for them. Totals are dish subtotals.
-- Travel time uses straight-line distance at an average speed, not a road network.
+- Rate limit is in-memory and per process (resets on restart, not shared across workers).
+- No real payments. Orders are simulated.
+- Free-tier cold starts and Neon suspend.
+- Genie depends on the Gemini free-tier quota; when it is exhausted, Genie returns an unavailable error.
+- MCP group tools were verified via local tests and REST, not via every third-party MCP client.
 
 ## AI usage log
 
