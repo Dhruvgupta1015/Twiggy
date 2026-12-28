@@ -91,7 +91,10 @@ def test_allergen_dish_is_refused_by_the_tool_even_if_the_model_asks(client):
     headers = eval_user(client, diet="nonveg", allergens=["peanut"], city="Bengaluru", budget=5000)
     conn = connect(client.app.state.settings.database_path)
     try:
-        bad = conn.execute("SELECT id FROM dishes WHERE allergens LIKE '%peanut%' LIMIT 1").fetchone()["id"]
+        bad = conn.execute(
+            "SELECT d.id FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id "
+            "WHERE r.is_open = 1 AND d.allergens LIKE '%peanut%' ORDER BY d.id LIMIT 1"
+        ).fetchone()["id"]
     finally:
         conn.close()
 

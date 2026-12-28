@@ -124,6 +124,24 @@ docker compose up --build
 
 Open http://localhost:3000. Unlike the ephemeral free-plan Render deployment, local SQLite data persists across container restarts inside the `twiggy_data` named volume.
 
+### Tests (SQLite and local Postgres)
+
+SQLite is the default test backend:
+
+```powershell
+pytest -q
+```
+
+To run the suite against a local Postgres container bound to `127.0.0.1:5433`:
+
+```powershell
+$env:POSTGRES_TEST_PASSWORD = "<your-random-local-password>"
+docker compose -f docker-compose.test.yml up -d --wait
+$env:TEST_DATABASE_URL = "postgresql://twiggy:$env:POSTGRES_TEST_PASSWORD@127.0.0.1:5433/twiggy_test"
+pytest -q
+docker compose -f docker-compose.test.yml down -v
+```
+
 ## Test accounts
 
 There are no fixed accounts and no passwords in the repository. Make a test user with a profile in one request:
@@ -218,6 +236,7 @@ See `.env.example`. Secrets are read from the environment only and are never log
 | `GEMINI_API_KEY` | for Genie and evals | Gemini API key |
 | `GEMINI_MODEL` | no | default `gemini-3.5-flash-lite`. Check the current name in Google AI Studio |
 | `DATABASE_PATH` | no | SQLite file, default `twiggy.db` |
+| `DATABASE_URL` | no | optional `postgresql://` URL to use Postgres instead of SQLite (SQLite remains default) |
 | `CORS_ORIGINS` | yes, in production | comma-separated frontend origins |
 | `TRAVEL_SPEED_KMPH` | no | average speed used for ETA, default 18 |
 | `SIM_SPEED` | no | order simulator speed, default 1 (real time) |

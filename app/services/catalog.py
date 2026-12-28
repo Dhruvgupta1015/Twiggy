@@ -157,21 +157,18 @@ def search_restaurants(
         raise ServiceError("profile_location_missing", "set your city or location in your profile")
 
     rules = rules_for(profile)
+    clauses = ["city = ?", "(is_open = 1 OR ? = 1)", "rating >= ?"]
+    params: list[Any] = [
+        target_city,
+        1 if include_closed else 0,
+        min_rating if min_rating is not None else 0.0,
+    ]
+    if cuisine is not None:
+        clauses.append("lower(cuisine) = lower(?)")
+        params.append(cuisine)
     restaurants = conn.execute(
-        """
-        SELECT * FROM restaurants
-        WHERE city = ?
-          AND (is_open = 1 OR ? = 1)
-          AND rating >= ?
-          AND (? IS NULL OR lower(cuisine) = lower(?))
-        """,
-        (
-            target_city,
-            1 if include_closed else 0,
-            min_rating if min_rating is not None else 0.0,
-            cuisine,
-            cuisine,
-        ),
+        f"SELECT * FROM restaurants WHERE {' AND '.join(clauses)}",
+        tuple(params),
     ).fetchall()
     dishes_by_restaurant: dict[str, list[sqlite3.Row]] = {}
     for dish in conn.execute(

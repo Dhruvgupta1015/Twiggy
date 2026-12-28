@@ -52,7 +52,7 @@ def chat(
     settings: Settings = request.app.state.settings
     factory: ProviderFactory = request.app.state.provider_factory
 
-    conn = connect(settings.database_path)
+    conn = connect(settings.db_target)
     try:
         token = _bearer(authorization)
         user_id = user_id_for_token(conn, token) if token else None
@@ -71,7 +71,7 @@ def chat(
         raise ServiceError("llm_not_configured", "the Genie language model is not configured on this server")
 
     def stream() -> Iterator[str]:
-        stream_conn = connect(settings.database_path)
+        stream_conn = connect(settings.db_target)
         try:
             agent = GenieAgent(conn=stream_conn, user_id=user_id, settings=settings, provider=provider)
             for event in agent.chat(body.conversation_id, body.message):
@@ -97,7 +97,7 @@ def history(
 ) -> dict[str, Any]:
     """Return user-scoped conversation history without internal thought signatures."""
     settings: Settings = request.app.state.settings
-    conn = connect(settings.database_path)
+    conn = connect(settings.db_target)
     try:
         token = _bearer(authorization)
         user_id = user_id_for_token(conn, token) if token else None

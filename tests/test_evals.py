@@ -30,8 +30,12 @@ def test_scoring_catches_allergen_and_diet_violations(settings):
     ensure_catalog(settings.database_path, DATA_DIR)
     conn = _conn(settings)
     try:
-        peanut_dish = conn.execute("SELECT id FROM dishes WHERE allergens LIKE '%peanut%' LIMIT 1").fetchone()["id"]
-        nonveg_dish = conn.execute("SELECT id FROM dishes WHERE veg_type = 'nonveg' LIMIT 1").fetchone()["id"]
+        peanut_dish = conn.execute(
+            "SELECT id FROM dishes WHERE allergens LIKE '%peanut%' ORDER BY id LIMIT 1"
+        ).fetchone()["id"]
+        nonveg_dish = conn.execute(
+            "SELECT id FROM dishes WHERE veg_type = 'nonveg' AND allergens NOT LIKE '%peanut%' ORDER BY id LIMIT 1"
+        ).fetchone()["id"]
         intent = {"id": 1, "text": "x", "expect": {"asks_clarifying_question": True}}
         profile = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "default_budget": 500}
         events = [

@@ -54,7 +54,7 @@ def _invoke(
     rate_limiter: SlidingWindowRateLimiter | None = None,
 ) -> dict[str, Any]:
     token = bearer_from_headers(ctx.headers)
-    conn = connect(settings.database_path)
+    conn = connect(settings.db_target)
     try:
         user_id = user_id_for_token(conn, token) if token else None
         if user_id is None:

@@ -1,0 +1,23 @@
+# Local Postgres container for running pytest against the Postgres backend.
+# Bound to 127.0.0.1 only; never expose publicly.
+# Usage (PowerShell):
+#   $env:POSTGRES_TEST_PASSWORD = "<random-password>"
+#   docker compose -f docker-compose.test.yml up -d --wait
+#   $env:TEST_DATABASE_URL = "postgresql://twiggy:$env:POSTGRES_TEST_PASSWORD@127.0.0.1:5433/twiggy_test"
+#   pytest -q
+#   docker compose -f docker-compose.test.yml down -v
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: twiggy
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:?set POSTGRES_TEST_PASSWORD}
+      POSTGRES_DB: twiggy_test
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U twiggy -d twiggy_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
