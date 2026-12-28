@@ -20,6 +20,22 @@ Free Render plan: the SQLite database resets on restart or redeploy. Restaurants
 re-seeded automatically at startup. Users, carts, orders and groups do not survive a restart.
 For the demo, use Quick demo on the web app to create a fresh user.
 
+## Demo
+
+Recorded locally against the same code (commit `f8bebbe`). Not the live Render deployment.
+
+![Twiggy Genie demo](docs/demo/demo_v2.gif)
+
+### Screenshots
+
+![Genie replies in Hinglish with a tool trace](docs/screenshots/genie-trace.png)
+
+![Order status timeline](docs/screenshots/orders-timeline.png)
+
+![Group cart with host budget meter; IDs and invite code masked](docs/screenshots/groups-cart.png)
+
+![Eval dashboard showing 40/40 on commit f8bebbe](docs/screenshots/evals-40of40.png)
+
 ## Status
 
 | Area | Status | How it was verified |
