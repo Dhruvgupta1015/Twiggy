@@ -78,6 +78,23 @@ def test_compat_row_supports_key_and_index_access() -> None:
     assert row[1] == "Dosa Hub"
 
 
+def test_settings_repr_hides_secrets_and_db_url() -> None:
+    from tests.conftest import make_settings
+
+    dummy_url = "postgresql://dummy_user:super_secret_pw@example.invalid:5432/twiggy"
+    dummy_key = "DUMMY-KEY-SHOULD-NOT-APPEAR-IN-REPR"
+    s = make_settings(
+        DATA_DIR / "ignored.db",
+        database_path=dummy_url,
+        database_url=dummy_url,
+        gemini_api_key=dummy_key,
+    )
+    rendered = repr(s)
+    assert dummy_url not in rendered
+    assert "super_secret_pw" not in rendered
+    assert dummy_key not in rendered
+
+
 @pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="TEST_DATABASE_URL not set")
 def test_postgres_single_use_confirmation_under_concurrency() -> None:
     url = os.environ["TEST_DATABASE_URL"]

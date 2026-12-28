@@ -7,7 +7,7 @@ Settings are read when requested, so tests can override environment variables.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -35,9 +35,9 @@ def _int(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class Settings:
-    database_path: str
+    database_path: str = field(repr=False)
     data_dir: Path
-    gemini_api_key: str | None
+    gemini_api_key: str | None = field(repr=False)
     gemini_model: str
     cors_origins: tuple[str, ...]
     travel_speed_kmph: float
@@ -48,7 +48,7 @@ class Settings:
     genie_max_steps: int
     genie_history_limit: int
     rate_limit_per_minute: int = 20
-    database_url: str | None = None
+    database_url: str | None = field(default=None, repr=False)
 
     @property
     def db_target(self) -> str:

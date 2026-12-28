@@ -476,7 +476,13 @@ def connect(target: str) -> Connection:
     if is_postgres_target(target):
         import psycopg
 
-        raw = psycopg.connect(target, autocommit=True, row_factory=_compat_row_factory)
+        # Disable prepared statements for Neon pooled endpoints (PgBouncer transaction mode).
+        raw = psycopg.connect(
+            target,
+            autocommit=True,
+            row_factory=_compat_row_factory,
+            prepare_threshold=None,
+        )
         return PostgresConnection(raw)
 
     path = _sqlite_path(target)
