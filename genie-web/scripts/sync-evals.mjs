@@ -34,7 +34,18 @@ function gitShort(cmd) {
   }
 }
 
-const evalSourceCommit = gitShort("git log -1 --format=%h -- evals/results.json");
+// Pass the eval run commit explicitly: git log returns the last commit that touched results.json, which can be the publish commit.
+let evalSourceCommit;
+if (process.env.EVAL_SOURCE_COMMIT !== undefined) {
+  const candidate = process.env.EVAL_SOURCE_COMMIT.trim();
+  if (!/^[0-9a-f]{7,40}$/.test(candidate)) {
+    console.error(`sync-evals: invalid EVAL_SOURCE_COMMIT "${candidate}" (expected /^[0-9a-f]{7,40}$/)`);
+    process.exit(1);
+  }
+  evalSourceCommit = candidate;
+} else {
+  evalSourceCommit = gitShort("git log -1 --format=%h -- evals/results.json");
+}
 const snapshotCopiedAtCommit = gitShort("git rev-parse --short HEAD");
 
 mkdirSync(outDir, { recursive: true });
