@@ -82,3 +82,18 @@ Returning `forbidden` would confirm that a given `group_id` or group `order_id` 
 
 **18. Why can only the host place (or cancel) a group order?**
 With no split payments in v1, restricting `group_place_order()` and group-order `cancel_order()` to the host (`not_host`, HTTP `403` in `app/errors.py`) gives one clear decision point and keeps budget enforcement unambiguous against the host's `default_budget`.
+
+**19. Why a thin DB adapter instead of an ORM?**
+Our SQL is small, explicit, and easy to audit across a few service files, so a full ORM would add unnecessary weight and hide the exact queries we want to reason about. The thin adapter in `app/db.py` lets SQLite stay the zero-setup default while running the exact same services and full test suite against Postgres (`psycopg` `3.3.11`). The trade-off is less abstraction and having to keep SQL compatible with both engines (such as avoiding bare `? IS NULL` filters).
+
+**20. How does the rate limiter work?**
+`app/rate_limit.py` implements a thread-safe sliding window keyed by the authenticated `user_id` — never by IP, because multiple users can share one NAT or proxy while a single user should not bypass limits by changing IPs. One shared limiter covers both Genie chat and MCP tool calls (`RATE_LIMIT_PER_MINUTE`, default `20`), and `401` requests fail before the limiter runs so they do not burn quota. Because it is in-memory and per process, limits reset on restart and are not shared across workers.
+
+**21. How do you stop two requests from using the same confirmation?**
+Inside the placement transaction, both `place_order()` and `group_place_order()` run `UPDATE confirmations SET used_at = ... WHERE id = ... AND used_at IS NULL` and only create the order when `rowcount == 1`. On Postgres, the second concurrent updater blocks on the row lock, re-evaluates `WHERE used_at IS NULL` after the winner commits, gets `rowcount == 0`, and returns `confirmation_already_used`. We verified this with an 8-thread concurrency test on local Postgres 16 that produced exactly 1 order.
+
+**22. How are secrets kept out of logs and tracebacks?**
+All secrets (`GEMINI_API_KEY`, `DATABASE_URL`) live only in environment variables or gitignored `.env` files, never in committed code or docs. In `app/config.py`, `Settings` marks `gemini_api_key`, `database_url`, and `database_path` as `field(repr=False)` so they cannot appear in `repr()` output or Python tracebacks. Application code never prints `DATABASE_URL`, keys, or bearer tokens, and `tests/test_repo_hygiene.py` scans the repo for key-shaped strings.
+
+**23. What would you change for multiple workers?**
+I would move the rate limiter state out of process memory into a shared store like Redis (or Postgres) so every worker enforces one combined per-user window across restarts and replicas. The database backend already supports Postgres, so removing the single-writer SQLite constraint is already handled once `DATABASE_URL` is configured. I would also add rate limiting on `/api/eval/token` and login for a public multi-worker deployment.

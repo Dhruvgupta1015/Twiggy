@@ -212,7 +212,27 @@ sequenceDiagram
 | Error leakage | errors carry codes and messages, never tracebacks |
 | Cross-origin abuse | CORS allows only configured origins |
 
-Not yet covered: rate limiting, account lockout, email verification, and audit logging.
+Not yet covered: shared multi-worker rate limiting, account lockout, email verification, and audit logging.
+
+## Rate limiting
+
+Implemented as a thread-safe sliding window in `app/rate_limit.py`, keyed by the authenticated `user_id` (never by IP). One shared limiter instance protects both Genie chat (`POST /api/genie/chat`) and MCP tool calls (`/mcp`), defaulting to `20` requests per minute via `RATE_LIMIT_PER_MINUTE`. Requests over the limit receive HTTP `429` with code `rate_limited` and a `Retry-After` header (MCP returns a structured `rate_limited` tool error). Unauthenticated `401` requests fail before the limiter runs and do not consume quota. Limitation: state is in-memory and per process, so it resets on restart and does not share across workers.
+
+## Database layer
+
+SQLite is the default backend for local development, the eval runner, and default tests. Setting `DATABASE_URL` switches the backend to Postgres via `psycopg` `3.3.11`. A single thin adapter in `app/db.py` translates `?` to `%s`, `:name` to `%(name)s` (preserving `::type` casts), and `INSERT OR IGNORE` to `ON CONFLICT DO NOTHING`. Transactions use `BEGIN IMMEDIATE` on SQLite and `BEGIN` on Postgres, where row locks come from `UPDATE`. Postgres connections set `prepare_threshold=None` because Neon's pooled endpoint uses PgBouncer in transaction mode. `gemini_api_key`, `database_url`, and `database_path` on `Settings` are marked `field(repr=False)` so they never appear in reprs or tracebacks.
+
+## Single-use confirmation
+
+A confirmation is consumed inside the placement transaction with `UPDATE confirmations SET used_at = ... WHERE id = ... AND used_at IS NULL`, and the order is created only when `rowcount == 1`. Verified on local Postgres 16: 8 concurrent placements with the same confirmation produced exactly 1 order (`1` success, `7` `confirmation_already_used`).
+
+## Deployment
+
+- **Vercel:** web app (`genie-web`), auto-deploys from `main`.
+- **Render:** FastAPI API (1 worker), auto-deploy disabled — manual deploy from the dashboard.
+- **Neon:** Postgres (Singapore region), pooled connection string (`sslmode=require`).
+
+Environment variables live in each platform's dashboard, never in git.
 
 ## Testing approach
 
