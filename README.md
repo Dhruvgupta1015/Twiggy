@@ -113,6 +113,17 @@ npm run dev                           # http://localhost:3000
 
 Add `http://localhost:3000` to `CORS_ORIGINS` in the backend `.env`.
 
+## Run with Docker
+
+Runs both the API (`:8000`) and web app (`:3000`) locally with a named volume for SQLite persistence.
+
+```bash
+cp .env.example .env      # add GEMINI_API_KEY locally; never commit .env
+docker compose up --build
+```
+
+Open http://localhost:3000. Unlike the ephemeral free-plan Render deployment, local SQLite data persists across container restarts inside the `twiggy_data` named volume.
+
 ## Test accounts
 
 There are no fixed accounts and no passwords in the repository. Make a test user with a profile in one request:
@@ -213,6 +224,7 @@ See `.env.example`. Secrets are read from the environment only and are never log
 | `HIGH_VALUE_THRESHOLD` | no | orders above this need confirmation, default 2000 |
 | `CONFIRMATION_TTL_SECONDS` | no | how long a confirmation lasts, default 600 |
 | `ENABLE_EVAL_TOKEN` | no | set `false` to disable `/api/eval/token` |
+| `RATE_LIMIT_PER_MINUTE` | no | per-user sliding-window cap per minute on Genie chat and MCP tool calls, default 20 |
 
 ## Deployment
 
@@ -246,7 +258,7 @@ redeploy. The catalogue reloads automatically. The service runs one worker becau
 
 ## Known limitations
 
-- No rate limiting. `/api/eval/token` and login are open to abuse, which matters on a public deployment.
+- Per-user rate limiting (`RATE_LIMIT_PER_MINUTE`, default `20`) covers Genie chat and MCP tool calls only, and is **in-memory and per process**: it resets on restart and does not share across multiple workers (shared limits would require Redis or Postgres). `/api/eval/token`, login, and read endpoints are not rate-limited.
 - The eval-token endpoint creates users without authentication, as the contract requires.
 - SQLite on a free host is ephemeral and single-writer.
 - Confirmation over MCP depends on the client asking the user. The same-turn guard applies only to Genie.

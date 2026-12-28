@@ -1,0 +1,17 @@
+.env*
+*.db
+*.db-wal
+*.db-shm
+.venv
+node_modules
+.next
+genie-web/node_modules
+genie-web/.next
+__pycache__
+*.py[cod]
+.git
+1797832421911-twiggy_genie_v1/
+twiggy-evidence/
+docs/
+tests/
+evals/

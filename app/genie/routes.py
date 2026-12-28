@@ -16,6 +16,7 @@ from app.genie import store
 from app.genie.agent import GenieAgent
 from app.genie.llm import GeminiProvider, LLMProvider
 from app.models import ChatIn
+from app.rate_limit import SlidingWindowRateLimiter, rate_limit_error
 from app.services.auth import user_id_for_token
 
 router = APIRouter()
@@ -59,6 +60,11 @@ def chat(
         conn.close()
     if user_id is None:
         raise ServiceError("unauthorized", "a valid bearer token is required")
+
+    limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
+    allowed, retry_after = limiter.check(user_id)
+    if not allowed:
+        raise rate_limit_error(retry_after)
 
     provider = factory(settings)
     if provider is None:

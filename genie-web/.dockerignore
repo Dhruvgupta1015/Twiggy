@@ -1,0 +1,12 @@
+.env*
+*.db
+*.db-wal
+*.db-shm
+.venv
+node_modules
+.next
+__pycache__
+.git
+1797832421911-twiggy_genie_v1/
+twiggy-evidence/
+AGENTS.md

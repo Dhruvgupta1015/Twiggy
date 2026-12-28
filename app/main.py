@@ -19,13 +19,15 @@ from app.db import connect
 from app.errors import ServiceError
 from app.genie import routes as genie_routes
 from app.mcp_server import MCP_PATH, bearer_from_headers, build_mcp_server, mcp_http_app
+from app.rate_limit import SlidingWindowRateLimiter
 from app.seed import ensure_catalog
 from app.services.auth import user_id_for_token
 
 
 def create_app(settings: Settings | None = None, provider_factory=None) -> FastAPI:
     settings = settings or get_settings()
-    mcp_app = mcp_http_app(build_mcp_server(settings))
+    rate_limiter = SlidingWindowRateLimiter(limit=settings.rate_limit_per_minute, window_seconds=60.0)
+    mcp_app = mcp_http_app(build_mcp_server(settings, rate_limiter=rate_limiter))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -36,12 +38,14 @@ def create_app(settings: Settings | None = None, provider_factory=None) -> FastA
     app = FastAPI(title="Twiggy", version="1.0.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.provider_factory = provider_factory or genie_routes.default_provider
+    app.state.rate_limiter = rate_limiter
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
         allow_methods=["GET", "POST", "PUT", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["Retry-After"],
         allow_credentials=False,
     )
 
@@ -66,7 +70,11 @@ def create_app(settings: Settings | None = None, provider_factory=None) -> FastA
 
     @app.exception_handler(ServiceError)
     async def service_error_handler(_: Request, exc: ServiceError) -> JSONResponse:
-        return api.error_response(exc)
+        resp = api.error_response(exc)
+        if exc.code == "rate_limited":
+            retry_after = exc.details.get("retry_after_seconds", 1)
+            resp.headers["Retry-After"] = str(max(1, int(retry_after)))
+        return resp
 
     @app.get("/health")
     def health() -> dict[str, str]:
