@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from app.db import transaction
+from app.db import is_unique_violation, transaction
 from app.errors import ServiceError
 from app.models import EvalTokenIn, ProfileIn, SignupIn
 from app.security import hash_password, hash_token, new_bearer_token, verify_password
@@ -32,26 +32,35 @@ def _issue_token(conn: sqlite3.Connection, user_id: str, now: datetime) -> str:
 
 def signup(conn: sqlite3.Connection, data: SignupIn, now: datetime) -> str:
     user_id = str(uuid.uuid4())
-    with transaction(conn):
-        exists = conn.execute("SELECT 1 FROM users WHERE email = ?", (data.email,)).fetchone()
-        if exists:
-            raise ServiceError("email_taken", "an account with this email already exists")
-        conn.execute(
-            "INSERT INTO users (id, email, password_hash, name, created_at) VALUES (?, ?, ?, ?, ?)",
-            (user_id, data.email, hash_password(data.password), data.name, _iso(now)),
-        )
-        conn.execute(
-            """
-            INSERT INTO profiles (user_id, diet, allergens, default_budget, updated_at)
-            VALUES (?, 'nonveg', '[]', 500, ?)
-            """,
-            (user_id, _iso(now)),
-        )
-        return _issue_token(conn, user_id, now)
+    try:
+        with transaction(conn):
+            exists = conn.execute(
+                "SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)", (data.email,)
+            ).fetchone()
+            if exists:
+                raise ServiceError("email_taken", "an account with this email already exists")
+            conn.execute(
+                "INSERT INTO users (id, email, password_hash, name, created_at) VALUES (?, ?, ?, ?, ?)",
+                (user_id, data.email, hash_password(data.password), data.name, _iso(now)),
+            )
+            conn.execute(
+                """
+                INSERT INTO profiles (user_id, diet, allergens, default_budget, updated_at)
+                VALUES (?, 'nonveg', '[]', 500, ?)
+                """,
+                (user_id, _iso(now)),
+            )
+            return _issue_token(conn, user_id, now)
+    except Exception as exc:
+        if is_unique_violation(exc):
+            raise ServiceError("email_taken", "an account with this email already exists") from None
+        raise
 
 
 def login(conn: sqlite3.Connection, email: str, password: str, now: datetime) -> str:
-    row = conn.execute("SELECT id, password_hash FROM users WHERE email = ?", (email,)).fetchone()
+    row = conn.execute(
+        "SELECT id, password_hash FROM users WHERE LOWER(email) = LOWER(?)", (email,)
+    ).fetchone()
     # Always run one password check, so response time does not reveal whether the email exists.
     stored = row["password_hash"] if row else hash_password("dummy-password-for-timing")
     valid = verify_password(password, stored)

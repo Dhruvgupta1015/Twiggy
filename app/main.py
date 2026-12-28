@@ -31,7 +31,7 @@ def create_app(settings: Settings | None = None, provider_factory=None) -> FastA
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        ensure_catalog(settings.database_path, settings.data_dir)
+        ensure_catalog(settings.db_target, settings.data_dir)
         async with mcp_app.router.lifespan_context(mcp_app):
             yield
 
@@ -55,7 +55,7 @@ def create_app(settings: Settings | None = None, provider_factory=None) -> FastA
             token = bearer_from_headers(request.headers)
             valid = False
             if token:
-                conn = connect(settings.database_path)
+                conn = connect(settings.db_target)
                 try:
                     valid = user_id_for_token(conn, token) is not None
                 finally:

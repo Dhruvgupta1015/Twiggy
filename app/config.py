@@ -48,6 +48,12 @@ class Settings:
     genie_max_steps: int
     genie_history_limit: int
     rate_limit_per_minute: int = 20
+    database_url: str | None = None
+
+    @property
+    def db_target(self) -> str:
+        """Database connection target: DATABASE_URL when set, otherwise database_path."""
+        return self.database_url or self.database_path
 
 
 def get_settings() -> Settings:
@@ -75,4 +81,5 @@ def get_settings() -> Settings:
         genie_history_limit=_int("GENIE_HISTORY_LIMIT", 30),
         # Per-process in-memory sliding-window cap per user on Genie chat and MCP tool calls.
         rate_limit_per_minute=_int("RATE_LIMIT_PER_MINUTE", 20),
+        database_url=os.getenv("DATABASE_URL") or None,
     )

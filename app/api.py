@@ -30,7 +30,7 @@ def get_settings_dep(request: Request) -> Settings:
 
 
 def get_conn(settings: Settings = Depends(get_settings_dep)) -> Iterator[Any]:
-    conn = connect(settings.database_path)
+    conn = connect(settings.db_target)
     try:
         yield conn
     finally:

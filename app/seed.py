@@ -119,7 +119,7 @@ def ensure_catalog(db_path: str, data_dir: Path) -> tuple[int, int]:
 
 def main() -> None:
     settings = get_settings()
-    restaurants, dishes = ensure_catalog(settings.database_path, settings.data_dir)
+    restaurants, dishes = ensure_catalog(settings.db_target, settings.data_dir)
     print(f"seeded {restaurants} restaurants, {dishes} dishes")
 
 
